@@ -803,6 +803,61 @@ describe('list engine', () => {
       })
     })
 
+    it.each([200, { top: 200, bottom: 0 }])('renders preceding groups with increaseViewportBy %j', (increase) => {
+      const { activeGroupIndex, groupCounts, increaseViewportBy, listState, propsReady, scrollTop, sizeRanges, viewportHeight } =
+        init(listSystem)
+      publish(
+        groupCounts,
+        Array.from({ length: 20 }, () => 3)
+      )
+      publish(viewportHeight, 200)
+      publish(increaseViewportBy, increase)
+      publish(propsReady, true)
+      publish(sizeRanges, [
+        { endIndex: 0, size: 30, startIndex: 0 },
+        { endIndex: 3, size: 20, startIndex: 1 },
+      ])
+
+      publish(scrollTop, 500)
+
+      expect(getValue(listState).items[0]).toMatchObject({ groupIndex: 3, index: 9, offset: 300 })
+      expect(getValue(listState).topItems).toMatchObject([{ index: 3, type: 'group' }])
+      expect(getValue(activeGroupIndex)).toBe(20)
+      expect(getValue(listState).items.map((item) => item.originalIndex)).toEqual(
+        Array.from({ length: getValue(listState).items.length }, (_, index) => index + 13)
+      )
+
+      publish(scrollTop, 100)
+
+      expect(getValue(listState).items[0]).toMatchObject({ groupIndex: 0, index: 0, offset: 30 })
+      expect(getValue(listState).topItems).toMatchObject([{ index: 0, type: 'group' }])
+      expect(getValue(activeGroupIndex)).toBe(4)
+    })
+
+    it('uses the active group height when earlier rendered headers have a different height', () => {
+      const { groupCounts, increaseViewportBy, listState, propsReady, scrollTop, sizeRanges, topListHeight, viewportHeight } =
+        init(listSystem)
+      publish(
+        groupCounts,
+        Array.from({ length: 20 }, () => 3)
+      )
+      publish(viewportHeight, 200)
+      publish(increaseViewportBy, { top: 150 })
+      publish(propsReady, true)
+      publish(
+        sizeRanges,
+        Array.from({ length: 20 }, (_, group) => [
+          { endIndex: group * 4, size: group % 2 === 0 ? 30 : 50, startIndex: group * 4 },
+          { endIndex: group * 4 + 3, size: 20, startIndex: group * 4 + 1 },
+        ]).flat()
+      )
+
+      publish(scrollTop, 660)
+
+      expect(getValue(listState).topItems[0]).toMatchObject({ index: 5, size: 50 })
+      expect(getValue(topListHeight)).toBe(30)
+    })
+
     it('takes header height into account', () => {
       const { groupCounts, headerHeight, listState, propsReady, scrollTop, sizeRanges, viewportHeight } = init(listSystem)
       publish(
