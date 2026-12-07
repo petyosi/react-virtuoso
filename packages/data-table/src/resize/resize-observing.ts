@@ -22,7 +22,7 @@ import {
 } from '../scroll/dom'
 import { accumulateSizeRange } from './accumulate-size-range'
 import { createResizeObserverSignal } from './resize-observer-singleton'
-import { ranges$ } from './sizes'
+import { ranges$, sizeState$ } from './sizes'
 
 import type { SizeRange } from '../interfaces'
 
@@ -150,7 +150,7 @@ e.singletonSub(dataTableStructureEntries$, (entries) => {
     }
 
     if (elementRole === ROW_ROLE && e.getValue(presentation$) === 'table') {
-      accumulateSizeRange(results, element, readBorderBoxBlockSize(entry, element))
+      accumulateSizeRange(results, element, readBorderBoxBlockSize(entry, element), e.getValue(sizeState$).sizeTree)
     }
   }
 

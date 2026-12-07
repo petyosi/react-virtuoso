@@ -30,7 +30,7 @@ import { loadingState$ } from '../core/loading'
 import { accumulateSizeRange } from '../resize/accumulate-size-range'
 import { useResizeObserver } from '../resize/resize-observer-singleton'
 import { FOOTER_ROLE, HEADER_ROLE, TABLE_BODY_ROLE, STICKY_FOOTER_ROLE, STICKY_HEADER_ROLE } from '../resize/resize-observing'
-import { ranges$, totalHeight$ } from '../resize/sizes'
+import { ranges$, sizeState$, totalHeight$ } from '../resize/sizes'
 import { Row } from '../rows/Row'
 import { rowsState$ } from '../rows/row-state'
 import {
@@ -226,8 +226,9 @@ export const VirtualizedTableContent: React.FC<ScrollerProps> = ({ style: passed
 
   const measureItems = React.useCallback(() => {
     const results: SizeRange[] = []
+    const { sizeTree } = engine.getValue(sizeState$)
     for (const element of (tableBodyRef.current?.children ?? []) as HTMLCollectionOf<HTMLDivElement>) {
-      accumulateSizeRange(results, element, element.getBoundingClientRect().height)
+      accumulateSizeRange(results, element, element.getBoundingClientRect().height, sizeTree)
     }
     engine.pub(ranges$, results)
   }, [engine])
