@@ -1,5 +1,11 @@
 # @virtuoso.dev/data-table
 
+## 0.6.6
+
+### Patch Changes
+
+- [#1596](https://github.com/petyosi/react-virtuoso/pull/1596) [`364d573`](https://github.com/petyosi/react-virtuoso/commit/364d573d781c0226872b1f3ff975ac0555e85336) Thanks [@petyosi](https://github.com/petyosi)! - Store the measured height of a row that first renders at the estimated height of the unmeasured rows. Before, the table skipped that measurement, and a later measurement of the row above could move an older, smaller height onto the row. The next row then overlapped it until the data changed.
+
 ## 0.6.5
 
 ### Patch Changes
