@@ -15,6 +15,8 @@ const ROW_HEIGHT = 61
 const CONTAINER_HEIGHT = 360
 const CONTAINER_WIDTH = 300
 const ITEM_COUNT = 20
+/** The rows that fill the viewport while each row is at its first-frame height. */
+const FIRST_FRAME_ROW_COUNT = Math.ceil((CONTAINER_HEIGHT - HEADER_HEIGHT) / FIRST_FRAME_ROW_HEIGHT)
 
 const readySelector = '[data-testid=virtuoso-table-root][data-ready]'
 const rowSelector = '[data-testid=virtuoso-table-row]'
@@ -90,7 +92,7 @@ describe('rows whose first frame is shorter than their settled height', () => {
     const store = createSettleStore()
     const screen = await render(<TestTable store={store} />)
     await expect.poll(() => screen.container.querySelector(readySelector)).not.toBeNull()
-    await expect.poll(() => screen.container.querySelectorAll(rowSelector).length).toBeGreaterThan(1)
+    await expect.poll(() => screen.container.querySelectorAll(rowSelector).length).toBe(FIRST_FRAME_ROW_COUNT)
     store.settle()
 
     const scroller = screen.container.querySelector<HTMLElement>(SCROLLER_SELECTOR)!
