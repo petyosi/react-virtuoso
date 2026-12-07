@@ -15,12 +15,26 @@ function rowElement(index: number, knownSize: number, group: boolean): HTMLEleme
 }
 
 describe(accumulateSizeRange, () => {
-  it('skips unchanged ordinary rows', () => {
+  it('skips an ordinary row whose size the size tree stores', () => {
+    const state = updateSizeState(EMPTY_SIZE_STATE, [{ startIndex: 0, endIndex: 5, size: 44 }])
     const ranges: SizeRange[] = []
 
-    accumulateSizeRange(ranges, rowElement(2, 44, false), 44)
+    accumulateSizeRange(ranges, rowElement(2, 44, false), 44, state.sizeTree)
 
     expect(ranges).toStrictEqual([])
+  })
+
+  it('reports a row whose known size comes only from the synthetic tail', () => {
+    // The first measurement is shorter than the settled rows, so the tree keeps it after the measured range.
+    const firstFrame = updateSizeState(EMPTY_SIZE_STATE, [{ startIndex: 0, endIndex: 0, size: 37 }])
+    const state = updateSizeState(firstFrame, [{ startIndex: 0, endIndex: 8, size: 61 }])
+    expect(state.offsetTree.at(-1)).toStrictEqual({ index: 10, size: 61, offset: 9 * 61 + 37 })
+    const ranges: SizeRange[] = []
+
+    accumulateSizeRange(ranges, rowElement(10, 61, false), 61, state.sizeTree)
+
+    expect(ranges).toStrictEqual([{ startIndex: 10, endIndex: 10, size: 61 }])
+    expect(findMaxKeyValue(updateSizeState(state, ranges).sizeTree, 10)[1]).toBe(61)
   })
 
   it('retains authoritative group sizes after grouped data changes', () => {
@@ -29,7 +43,7 @@ describe(accumulateSizeRange, () => {
     const ranges: SizeRange[] = []
 
     for (const [index, size] of actualSizes.entries()) {
-      accumulateSizeRange(ranges, rowElement(index, 36, groupIndices.has(index)), size)
+      accumulateSizeRange(ranges, rowElement(index, 36, groupIndices.has(index)), size, EMPTY_SIZE_STATE.sizeTree)
     }
 
     expect(ranges).toStrictEqual([
