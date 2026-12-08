@@ -178,13 +178,17 @@ export default function useScrollTop(
   // Keep the subscription attached when a child layout effect publishes prepend compensation.
   const scrollByCallback = React.useCallback(
     (location: ScrollToOptions) => {
+      const scrollerElement = scrollerRef.current
+      if (!scrollerElement) {
+        return
+      }
       if (horizontalDirection === true) {
         location = {
           ...(location.behavior === undefined ? {} : { behavior: location.behavior }),
-          ...(location.top === undefined ? {} : { left: getPhysicalScrollLeft(scrollerRef.current!, location.top) }),
+          ...(location.top === undefined ? {} : { left: getPhysicalScrollLeft(scrollerElement, location.top) }),
         }
       }
-      scrollerRef.current!.scrollBy(location)
+      scrollerElement.scrollBy(location)
     },
     [horizontalDirection]
   )
