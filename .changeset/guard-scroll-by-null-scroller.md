@@ -2,4 +2,4 @@
 'react-virtuoso': patch
 ---
 
-Skip the prepend scroll compensation when the scroller element is not attached. Since prepend compensation runs in a layout effect, `scrollBy` could run before the scroller ref was set and throw `Cannot read properties of null (reading 'scrollBy')`. `scrollBy` now returns early in that case, like `scrollTo` already does.
+Fix a crash, `Cannot read properties of null (reading 'scrollBy')`, when items are prepended while a custom `Scroller` re-renders. A `Scroller` that passes its ref through an inline callback, for example to merge refs, has that ref detached during the re-render. The prepend compensation then ran before React attached the ref again. The compensation is now held and applied once the ref is set, before the browser paints, so the list neither crashes nor jumps.
