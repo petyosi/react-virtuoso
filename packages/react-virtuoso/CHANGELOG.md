@@ -1,5 +1,11 @@
 # react-virtuoso
 
+## 4.18.25
+
+### Patch Changes
+
+- [#1600](https://github.com/petyosi/react-virtuoso/pull/1600) [`e3e025b`](https://github.com/petyosi/react-virtuoso/commit/e3e025b5920d02c8ca4686510fa024ac20528d7e) Thanks [@pt8o](https://github.com/pt8o)! - Fix a crash, `Cannot read properties of null (reading 'scrollBy')`, when items are prepended while a custom `Scroller` re-renders. A `Scroller` that passes its ref through an inline callback, for example to merge refs, has that ref detached during the re-render. The prepend compensation then ran before React attached the ref again. The compensation is now held and applied once the ref is set, before the browser paints, so the list neither crashes nor jumps.
+
 ## 4.18.24
 
 ### Patch Changes
