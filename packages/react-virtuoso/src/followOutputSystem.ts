@@ -8,6 +8,7 @@ import { scrollToIndexSystem } from './scrollToIndexSystem'
 import { sizeSystem } from './sizeSystem'
 import { stateFlagsSystem } from './stateFlagsSystem'
 import * as u from './urx'
+import { requestFrame } from './utils/ownerWindow'
 
 import type { FollowOutput, FollowOutputScalarType, ScrollIntoViewLocation } from './interfaces'
 
@@ -33,7 +34,7 @@ export const followOutputSystem = u.system(
     { scrolledToInitialItem },
     { didMount, propsReady },
     { log },
-    { scrollingInProgress },
+    { scrollerWindow, scrollingInProgress },
     { context },
     { scrollIntoView },
   ]) => {
@@ -82,7 +83,7 @@ export const followOutputSystem = u.system(
             pendingScrollHandle = null
           })
         } else {
-          requestAnimationFrame(() => {
+          requestFrame(u.getValue(scrollerWindow), () => {
             u.getValue(log)('following output to ', { totalCount }, LogLevel.DEBUG)
             scrollToBottom(followOutputBehavior)
           })
@@ -177,7 +178,7 @@ export const followOutputSystem = u.system(
             pendingScrollHandle = null
           })
         } else {
-          requestAnimationFrame(() => {
+          requestFrame(u.getValue(scrollerWindow), () => {
             u.getValue(log)('scrolling into view', {})
             u.publish(scrollIntoView, viewLocation)
           })

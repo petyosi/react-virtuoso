@@ -10,6 +10,7 @@ import { systemToComponent } from './react-urx'
 import * as u from './urx'
 import { VirtuosoMockContext } from './utils/context'
 import { correctItemSize } from './utils/correctItemSize'
+import { windowOf } from './utils/ownerWindow'
 import { positionStickyCssValue } from './utils/positionStickyCssValue'
 
 import type { GroupedVirtuosoHandle, GroupedVirtuosoProps, VirtuosoHandle, VirtuosoProps } from './component-interfaces/Virtuoso'
@@ -350,6 +351,14 @@ export function buildScroller({ useEmitter, useEmitterValue, usePublisher }: Hoo
       [ctx, scrollContainerStateCallback, smoothScrollTargetReached]
     )
 
+    const publishScrollerWindow = usePublisher('scrollerWindow')
+    useIsomorphicLayoutEffect(() => {
+      publishScrollerWindow(scrollerRef.current ? windowOf(scrollerRef.current) : null)
+      return () => {
+        publishScrollerWindow(null)
+      }
+    }, [publishScrollerWindow, scrollerRef, ScrollerComponent])
+
     useEmitter('scrollTo', ctx ? mockScrollToCallback : scrollToCallback)
     useEmitter('scrollBy', scrollByCallback)
     const defaultStyle = horizontalDirection ? horizontalScrollerStyle : scrollerStyle
@@ -388,12 +397,15 @@ export function buildWindowScroller({ useEmitter, useEmitterValue, usePublisher 
       customScrollParent
     )
 
+    const publishScrollerWindow = usePublisher('scrollerWindow')
     useIsomorphicLayoutEffect(() => {
       scrollerRef.current = customScrollParent ?? (scrollerElRef.current?.ownerDocument.defaultView as Window)
+      publishScrollerWindow(customScrollParent ? windowOf(customScrollParent) : (scrollerElRef.current?.ownerDocument.defaultView ?? null))
       return () => {
         scrollerRef.current = null
+        publishScrollerWindow(null)
       }
-    }, [scrollerRef, customScrollParent])
+    }, [scrollerRef, customScrollParent, publishScrollerWindow])
 
     useEmitter('windowScrollTo', scrollToCallback)
     useEmitter('windowScrollBy', scrollByCallback)

@@ -37,7 +37,7 @@ export function initialTopMostItemIndexIsZero(location: InitialTopMostItemIndexL
 }
 
 export const initialTopMostItemIndexSystem = u.system(
-  ([{ defaultItemSize, listRefresh, sizes }, { scrollTop }, { scrollTargetReached, scrollToIndex }, { didMount }]) => {
+  ([{ defaultItemSize, listRefresh, sizes }, { scrollerWindow, scrollTop }, { scrollTargetReached, scrollToIndex }, { didMount }]) => {
     const scrolledToInitialItem = u.statefulStream(true)
     const initialTopMostItemIndex = u.statefulStream<InitialTopMostItemIndexLocation>(0)
     const initialItemFinalLocationReached = u.statefulStream(true)
@@ -81,12 +81,16 @@ export const initialTopMostItemIndexSystem = u.system(
           u.publish(initialItemFinalLocationReached, true)
         })
 
-        skipFrames(4, () => {
-          u.handleNext(scrollTop, () => {
-            u.publish(scrolledToInitialItem, true)
-          })
-          u.publish(scrollToIndex, initialTopMostItemIndex)
-        })
+        skipFrames(
+          4,
+          () => {
+            u.handleNext(scrollTop, () => {
+              u.publish(scrolledToInitialItem, true)
+            })
+            u.publish(scrollToIndex, initialTopMostItemIndex)
+          },
+          u.getValue(scrollerWindow)
+        )
       }
     )
 

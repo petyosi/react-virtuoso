@@ -23,12 +23,21 @@ export function useSmoothScroll(
   scrollTarget: React.RefObject<number | null>
 ) {
   const engine = useEngine()
-  const animationFrameRef = React.useRef<ReturnType<typeof requestAnimationFrame> | null>(null)
+  // The frame is requested from the scroller's window, which differs from this one when rendered into a popup.
+  const animationFrameRef = React.useRef<{ id: number; ownerWindow: Window } | null>(null)
+
+  const requestFrame = React.useCallback(
+    (callback: FrameRequestCallback) => {
+      const ownerWindow = scrollerRef.current?.ownerDocument.defaultView ?? window
+      animationFrameRef.current = { id: ownerWindow.requestAnimationFrame(callback), ownerWindow }
+    },
+    [scrollerRef]
+  )
   const smoothScrollDirectionRef = React.useRef<'up' | 'down' | null>(null)
 
   const cancelScroll = React.useCallback(() => {
     if (animationFrameRef.current) {
-      cancelAnimationFrame(animationFrameRef.current)
+      animationFrameRef.current.ownerWindow.cancelAnimationFrame(animationFrameRef.current.id)
       animationFrameRef.current = null
       smoothScrollDirectionRef.current = null
     }
@@ -64,7 +73,7 @@ export function useSmoothScroll(
         x += 1 / frameCount
         framesPassed += 1
         if (framesPassed < frameCount) {
-          animationFrameRef.current = requestAnimationFrame(step)
+          requestFrame(step)
         } else {
           scrollerRef.current?.scrollTo({ top: location, behavior: 'instant' })
           animationFrameRef.current = null
@@ -73,7 +82,7 @@ export function useSmoothScroll(
       }
       step()
     },
-    [scrollerRef, cancelScroll]
+    [scrollerRef, cancelScroll, requestFrame]
   )
 
   const scrollTo = React.useCallback(
@@ -91,7 +100,7 @@ export function useSmoothScroll(
       if (scrollTopIsAlmostEqual(location, element.scrollTop) || element.scrollHeight <= element.clientHeight) {
         // this is necessary to avoid sync/async discrepancies
         cancelScroll()
-        animationFrameRef.current = requestAnimationFrame(() => {
+        requestFrame(() => {
           animationFrameRef.current = null
           engine.pub(scrollTargetReached$, scrollerRef.current?.scrollTop)
         })
@@ -115,7 +124,7 @@ export function useSmoothScroll(
         smoothScroll(location ?? 0, easing, animationFrameCount)
       }
     },
-    [engine, smoothScroll, listRef, scrollerRef, scrollTarget, cancelScroll]
+    [engine, smoothScroll, listRef, scrollerRef, scrollTarget, cancelScroll, requestFrame]
   )
   return scrollTo
 }

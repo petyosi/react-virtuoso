@@ -1,6 +1,7 @@
 import React from 'react'
 
 import { getCSSZoom, scaleForZoom } from '../utils/correctItemSize'
+import { ownerWindow } from '../utils/ownerWindow'
 import useIsomorphicLayoutEffect from './useIsomorphicLayoutEffect'
 import { useSizeWithElRef } from './useSize'
 
@@ -73,9 +74,9 @@ export default function useWindowViewportRectRef(
   React.useEffect(() => {
     if (customScrollParent) {
       customScrollParent.addEventListener('scroll', scrollAndResizeEventHandler)
-      const ownerWindow = customScrollParent.ownerDocument.defaultView ?? window
-      const observer = new ownerWindow.ResizeObserver(() => {
-        ownerWindow.requestAnimationFrame(scrollAndResizeEventHandler)
+      const theWindow = ownerWindow(customScrollParent)
+      const observer = new theWindow.ResizeObserver(() => {
+        theWindow.requestAnimationFrame(scrollAndResizeEventHandler)
       })
       observer.observe(customScrollParent)
       return () => {

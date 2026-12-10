@@ -75,7 +75,17 @@ function gapComparator(prev: Gap | undefined, next: Gap) {
 export const gridSystem = /*#__PURE__*/ u.system(
   ([
     { increaseViewportBy, listBoundary, overscan, visibleRange },
-    { footerHeight, headerHeight, scrollBy, scrollContainerState, scrollTo, scrollTop, smoothScrollTargetReached, viewportHeight },
+    {
+      footerHeight,
+      headerHeight,
+      scrollBy,
+      scrollContainerState,
+      scrollerWindow,
+      scrollTo,
+      scrollTop,
+      smoothScrollTargetReached,
+      viewportHeight,
+    },
     stateFlags,
     scrollSeek,
     { didMount, propsReady },
@@ -126,9 +136,13 @@ export const gridSystem = /*#__PURE__*/ u.system(
 
         u.publish(scrollScheduled, true)
 
-        skipFrames(1, () => {
-          u.publish(scrollToIndex, initialTopMostItemIndex)
-        })
+        skipFrames(
+          1,
+          () => {
+            u.publish(scrollToIndex, initialTopMostItemIndex)
+          },
+          u.getValue(scrollerWindow)
+        )
 
         u.handleNext(u.pipe(scrollTop), () => {
           // this refreshes the sizeRangeSystem start/endOffset
@@ -443,6 +457,7 @@ export const gridSystem = /*#__PURE__*/ u.system(
       restoreStateFrom,
       scrollBy,
       scrollContainerState,
+      scrollerWindow,
       scrollHeight,
       scrollTo,
       scrollToIndex,

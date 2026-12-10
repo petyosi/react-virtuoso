@@ -1,5 +1,9 @@
 import React from 'react'
 
+import { ownerWindow } from '../utils/ownerWindow'
+
+import type { OwnerWindow } from '../utils/ownerWindow'
+
 export type CallbackRefParam = HTMLElement | null
 
 export default function useSize(callback: (e: HTMLElement) => void, enabled: boolean, skipAnimationFrame: boolean) {
@@ -10,47 +14,44 @@ export function useSizeWithElRef(callback: (e: HTMLElement) => void, enabled: bo
   const ref = React.useRef<CallbackRefParam>(null)
 
   const getObserver = React.useMemo(() => {
-    const createObserver = (ownerWindow: Window & typeof globalThis) =>
-      new ownerWindow.ResizeObserver(([entry]) => {
-        const element = entry!.target as HTMLElement
-        const measure = () => {
-          if (element.offsetParent !== null) {
-            callback(element)
-          }
-        }
-        if (skipAnimationFrame) {
-          measure()
-        } else {
-          ownerWindow.requestAnimationFrame(measure)
-        }
-      })
-
     const byWindow = new WeakMap<Window, ResizeObserver>()
-    const get = (ownerWindow: Window & typeof globalThis) => {
-      let observer = byWindow.get(ownerWindow)
-      if (!observer && ownerWindow.ResizeObserver !== undefined) {
-        observer = createObserver(ownerWindow)
-        byWindow.set(ownerWindow, observer)
+    const get = (theWindow: OwnerWindow) => {
+      let observer = byWindow.get(theWindow)
+      if (!observer && theWindow.ResizeObserver !== undefined) {
+        observer = new theWindow.ResizeObserver(([entry]) => {
+          const element = entry!.target as HTMLElement
+          const measure = () => {
+            if (element.offsetParent !== null) {
+              callback(element)
+            }
+          }
+          if (skipAnimationFrame) {
+            measure()
+          } else {
+            theWindow.requestAnimationFrame(measure)
+          }
+        })
+        byWindow.set(theWindow, observer)
       }
       return observer
     }
 
-    // Preserve observer delivery order for lists in the rendering window.
+    // ResizeObserver delivers to observers in creation order. Creating the rendering window's observer here,
+    // in hook order, keeps that order for regular lists. Observers for other windows are created when
+    // their element attaches, so a list in a popup gets the attach order instead.
     if (typeof window !== 'undefined') {
       get(window)
     }
-    return get
+    return (element: HTMLElement) => get(ownerWindow(element))
   }, [callback, skipAnimationFrame])
 
-  let observer: ResizeObserver | undefined
   const callbackRef = (element: CallbackRefParam) => {
     if (ref.current) {
-      observer?.unobserve(ref.current)
+      getObserver(ref.current)?.unobserve(ref.current)
     }
     ref.current = enabled ? element : null
-    if (enabled && element) {
-      observer = getObserver(element.ownerDocument.defaultView ?? window)
-      observer?.observe(element)
+    if (ref.current) {
+      getObserver(ref.current)?.observe(ref.current)
     }
   }
 

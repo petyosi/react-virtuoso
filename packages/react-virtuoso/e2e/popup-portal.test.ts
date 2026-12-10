@@ -56,3 +56,9 @@ test('resizing a custom scroll parent in a popup renders the newly visible rows'
   })
   await expect(lastRow).toBeInViewport()
 })
+
+test("a popup list scrolls to its initial item while the opener's requestAnimationFrame is idle", async ({ baseURL, page }) => {
+  await page.goto(`${baseURL}/?story=popup-portal--initial-index&mode=preview`)
+  const popup = await openPopup(page, ['requestAnimationFrame'])
+  await expect(popup.getByText('Item 60', { exact: true })).toBeInViewport()
+})

@@ -36,3 +36,11 @@ export function CustomScrollParent() {
     </PopupPortal>
   )
 }
+
+export function InitialIndex() {
+  return (
+    <PopupPortal>
+      <Virtuoso initialTopMostItemIndex={60} itemContent={itemContent} style={{ height: 300 }} totalCount={100} />
+    </PopupPortal>
+  )
+}

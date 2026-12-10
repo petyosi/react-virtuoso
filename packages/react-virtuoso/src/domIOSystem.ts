@@ -24,6 +24,8 @@ export const domIOSystem = u.system(
     const scrollingInProgress = u.statefulStream(false)
     const horizontalDirection = u.statefulStream(false)
     const skipAnimationFrameInResizeObserver = u.statefulStream(false)
+    // The window that owns the scroller, so that frames are scheduled where the list is rendered.
+    const scrollerWindow = u.statefulStream<null | Window>(null)
 
     u.connect(
       u.pipe(
@@ -59,6 +61,7 @@ export const domIOSystem = u.system(
       // signals
       scrollTo,
 
+      scrollerWindow,
       scrollTop,
       skipAnimationFrameInResizeObserver,
 

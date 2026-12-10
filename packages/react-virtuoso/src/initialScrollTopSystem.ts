@@ -2,9 +2,10 @@ import { domIOSystem } from './domIOSystem'
 import { listStateSystem } from './listStateSystem'
 import { propsReadySystem } from './propsReadySystem'
 import * as u from './urx'
+import { requestFrame } from './utils/ownerWindow'
 
 export const initialScrollTopSystem = u.system(
-  ([{ didMount }, { scrollTo }, { listState }]) => {
+  ([{ didMount }, { scrollerWindow, scrollTo }, { listState }]) => {
     const initialScrollTop = u.statefulStream(0)
 
     u.subscribe(
@@ -22,7 +23,7 @@ export const initialScrollTopSystem = u.system(
             u.filter((state) => state.items.length > 1)
           ),
           () => {
-            requestAnimationFrame(() => {
+            requestFrame(u.getValue(scrollerWindow), () => {
               u.publish(scrollTo, location)
             })
           }

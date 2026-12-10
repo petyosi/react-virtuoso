@@ -142,7 +142,7 @@ const VirtuosoScroller: React.FC<ScrollerProps> = ({ style: passedStyle, ...html
       return SSRObserverShim
     }
 
-    return new ResizeObserver((entries) => {
+    const handleEntries = (entries: ResizeObserverEntry[]) => {
       const length = entries.length
       const columnCount = realm.getValue(columnCount$)
       const useWindowScroll = realm.getValue(useWindowScroll$)
@@ -211,7 +211,29 @@ const VirtuosoScroller: React.FC<ScrollerProps> = ({ style: passedStyle, ...html
       }
 
       realm.pubIn(pubPayload)
-    })
+    }
+
+    // A masonry rendered through a portal into another window (window.open) is observed with that window's
+    // ResizeObserver. The opener's observer delivers nothing while the opener is in the background.
+    const byWindow = new WeakMap<Window, ResizeObserver>()
+    const observerFor = (target: Element) => {
+      const theWindow = target.ownerDocument.defaultView ?? window
+      let windowObserver = byWindow.get(theWindow)
+      if (!windowObserver) {
+        windowObserver = new theWindow.ResizeObserver(handleEntries)
+        byWindow.set(theWindow, windowObserver)
+      }
+      return windowObserver
+    }
+    observerFor(document.documentElement)
+    return {
+      observe: (target: Element, options?: ResizeObserverOptions) => {
+        observerFor(target).observe(target, options)
+      },
+      unobserve: (target: Element) => {
+        observerFor(target).unobserve(target)
+      },
+    }
   })
 
   const observe = useCallback(
