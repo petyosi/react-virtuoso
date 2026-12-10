@@ -9,38 +9,48 @@ export default function useSize(callback: (e: HTMLElement) => void, enabled: boo
 export function useSizeWithElRef(callback: (e: HTMLElement) => void, enabled: boolean, skipAnimationFrame: boolean) {
   const ref = React.useRef<CallbackRefParam>(null)
 
-  let callbackRef = (_el: CallbackRefParam) => {
-    void 0
-  }
-
-  const observer = React.useMemo(() => {
-    if (typeof ResizeObserver !== 'undefined') {
-      return new ResizeObserver((entries: ResizeObserverEntry[]) => {
-        const code = () => {
-          const element = entries[0]!.target as HTMLElement
+  const getObserver = React.useMemo(() => {
+    const createObserver = (ownerWindow: Window & typeof globalThis) =>
+      new ownerWindow.ResizeObserver(([entry]) => {
+        const element = entry!.target as HTMLElement
+        const measure = () => {
           if (element.offsetParent !== null) {
             callback(element)
           }
         }
         if (skipAnimationFrame) {
-          code()
+          measure()
         } else {
-          requestAnimationFrame(code)
+          ownerWindow.requestAnimationFrame(measure)
         }
       })
+
+    const byWindow = new WeakMap<Window, ResizeObserver>()
+    const get = (ownerWindow: Window & typeof globalThis) => {
+      let observer = byWindow.get(ownerWindow)
+      if (!observer && ownerWindow.ResizeObserver !== undefined) {
+        observer = createObserver(ownerWindow)
+        byWindow.set(ownerWindow, observer)
+      }
+      return observer
     }
-    return null
+
+    // Preserve observer delivery order for lists in the rendering window.
+    if (typeof window !== 'undefined') {
+      get(window)
+    }
+    return get
   }, [callback, skipAnimationFrame])
 
-  callbackRef = (elRef: CallbackRefParam) => {
-    if (elRef && enabled) {
-      observer?.observe(elRef)
-      ref.current = elRef
-    } else {
-      if (ref.current) {
-        observer?.unobserve(ref.current)
-      }
-      ref.current = null
+  let observer: ResizeObserver | undefined
+  const callbackRef = (element: CallbackRefParam) => {
+    if (ref.current) {
+      observer?.unobserve(ref.current)
+    }
+    ref.current = enabled ? element : null
+    if (enabled && element) {
+      observer = getObserver(element.ownerDocument.defaultView ?? window)
+      observer?.observe(element)
     }
   }
 

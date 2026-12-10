@@ -40,7 +40,10 @@ export default function useWindowViewportRectRef(
         visibleHeight = scaleForZoom(customScrollParentRect.height - Math.max(0, deltaTop), 1 / listZoom)
         offsetTop = scaleForZoom(deltaTop, 1 / scrollerZoom) + customScrollParent.scrollTop
       } else {
-        const theElementWindow = ref.current!.ownerDocument.defaultView!
+        const theElementWindow = element.ownerDocument.defaultView
+        if (!theElementWindow) {
+          return
+        }
         scrollerZoom = 1
         visibleHeight = scaleForZoom(theElementWindow.innerHeight - Math.max(0, rect.top), 1 / listZoom)
         offsetTop = rect.top + theElementWindow.scrollY
@@ -70,8 +73,9 @@ export default function useWindowViewportRectRef(
   React.useEffect(() => {
     if (customScrollParent) {
       customScrollParent.addEventListener('scroll', scrollAndResizeEventHandler)
-      const observer = new ResizeObserver(() => {
-        requestAnimationFrame(scrollAndResizeEventHandler)
+      const ownerWindow = customScrollParent.ownerDocument.defaultView ?? window
+      const observer = new ownerWindow.ResizeObserver(() => {
+        ownerWindow.requestAnimationFrame(scrollAndResizeEventHandler)
       })
       observer.observe(customScrollParent)
       return () => {

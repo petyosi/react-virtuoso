@@ -11,7 +11,7 @@ afterEach(() => {
 // The list sits 100px from the top. Measured against parent a it is 80px down, against b 50px.
 const OFFSET_IN_A = 80
 
-function setup() {
+function setup(ownerDocument = document) {
   const observers: { callback: ResizeObserverCallback; observe: ReturnType<typeof vi.fn> }[] = []
   const frames = new Map<number, FrameRequestCallback>()
   let frameId = 0
@@ -34,9 +34,9 @@ function setup() {
     })
   )
   vi.stubGlobal('cancelAnimationFrame', (id: number) => frames.delete(id))
-  const a = document.createElement('div')
+  const a = ownerDocument.createElement('div')
   const b = document.createElement('div')
-  const list = document.createElement('div')
+  const list = ownerDocument.createElement('div')
   Object.defineProperty(list, 'offsetParent', { configurable: true, value: document.body })
   list.getBoundingClientRect = () => ({ top: 100, height: 1000, width: 200 }) as DOMRect
   a.getBoundingClientRect = () => ({ top: 20, height: 500 }) as DOMRect
@@ -134,4 +134,17 @@ describe('viewport measurements queued before a scroll parent change', () => {
       zoomRatio: 1,
     })
   })
+})
+
+it('keeps observing a list and scroll parent created in a document without a window', () => {
+  const detachedDocument = document.implementation.createHTMLDocument()
+  expect(detachedDocument.defaultView).toBeNull()
+  const hook = setup(detachedDocument)
+
+  for (const notify of [hook.notifyParent, hook.notifyList]) {
+    hook.callback.mockClear()
+    notify()
+    hook.flush()
+    expect(reportedOffsets(hook.callback)).toEqual([OFFSET_IN_A])
+  }
 })
