@@ -5,6 +5,7 @@ import * as u from '../urx'
 import { approximatelyEqual } from '../utils/approximatelyEqual'
 import { correctItemSize } from '../utils/correctItemSize'
 import { getLogicalScrollLeft, getPhysicalScrollLeft } from '../utils/horizontalScroll'
+import useIsomorphicLayoutEffect from './useIsomorphicLayoutEffect'
 
 import type { ScrollContainerState } from '../interfaces'
 
@@ -175,19 +176,49 @@ export default function useScrollTop(
     scrollerElement.scrollTo(location)
   }
 
-  // Keep the subscription attached when a child layout effect publishes prepend compensation.
-  const scrollByCallback = React.useCallback(
-    (location: ScrollToOptions) => {
+  const pendingScrollBy = React.useRef<ScrollToOptions | null>(null)
+
+  const applyScrollBy = React.useCallback(
+    (scrollerElement: HTMLElement | Window, location: ScrollToOptions) => {
       if (horizontalDirection === true) {
         location = {
           ...(location.behavior === undefined ? {} : { behavior: location.behavior }),
-          ...(location.top === undefined ? {} : { left: getPhysicalScrollLeft(scrollerRef.current!, location.top) }),
+          ...(location.top === undefined ? {} : { left: getPhysicalScrollLeft(scrollerElement, location.top) }),
         }
       }
-      scrollerRef.current!.scrollBy(location)
+      scrollerElement.scrollBy(location)
     },
     [horizontalDirection]
   )
+
+  // Keep the subscription attached when a child layout effect publishes prepend compensation.
+  const scrollByCallback = React.useCallback(
+    (location: ScrollToOptions) => {
+      const scrollerElement = scrollerRef.current
+      if (!scrollerElement) {
+        // A callback ref on the scroller is detached while the scroller re-renders and attached after the
+        // children's layout effects, so hold the scroll for the layout effect below, which runs before paint.
+        const pending = pendingScrollBy.current
+        pendingScrollBy.current = pending === null ? location : { ...location, top: (pending.top ?? 0) + (location.top ?? 0) }
+        return
+      }
+      applyScrollBy(scrollerElement, location)
+    },
+    [applyScrollBy]
+  )
+
+  const flushPendingScrollBy = () => {
+    const scrollerElement = scrollerRef.current
+    if (pendingScrollBy.current !== null && scrollerElement) {
+      const location = pendingScrollBy.current
+      pendingScrollBy.current = null
+      applyScrollBy(scrollerElement, location)
+    }
+  }
+
+  useIsomorphicLayoutEffect(flushPendingScrollBy)
+  // The window scroller assigns the ref in a later layout effect, and a custom scroller may attach it from a passive effect.
+  React.useEffect(flushPendingScrollBy)
 
   return { scrollByCallback, scrollerRef, scrollToCallback }
 }
