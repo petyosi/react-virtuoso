@@ -1,5 +1,11 @@
 # Change Log - @virtuoso.dev/masonry
 
+## 1.4.4
+
+### Patch Changes
+
+- [#1605](https://github.com/petyosi/react-virtuoso/pull/1605) [`29cc1a9`](https://github.com/petyosi/react-virtuoso/commit/29cc1a9e6cccc4997b367cbe07ff794f0c0924d4) Thanks [@petyosi](https://github.com/petyosi)! - Observe sizes, and run smooth scroll frames, in the window that owns the table or masonry. A component rendered through a React portal into a popup now renders while its opener is in the background.
+
 ## 1.4.3
 
 ### Patch Changes

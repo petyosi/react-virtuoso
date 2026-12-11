@@ -1,5 +1,11 @@
 # react-virtuoso
 
+## 4.18.26
+
+### Patch Changes
+
+- [#1605](https://github.com/petyosi/react-virtuoso/pull/1605) [`29cc1a9`](https://github.com/petyosi/react-virtuoso/commit/29cc1a9e6cccc4997b367cbe07ff794f0c0924d4) Thanks [@petyosi](https://github.com/petyosi)! - Measure lists and custom scroll parents, and schedule animation frames, in the list's own window. A list rendered through a React portal into a popup now renders, scrolls, reaches its initial item and follows output while its opener is in the background.
+
 ## 4.18.25
 
 ### Patch Changes
