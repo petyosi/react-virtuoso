@@ -1,6 +1,7 @@
 import { Cell, e, Stream } from '@virtuoso.dev/reactive-engine-core'
 import { ConcurrentMutation, Mutation } from '@virtuoso.dev/reactive-engine-query'
 
+import { readJson } from './api'
 import { listsQuery, tasksQuery } from './queries'
 
 import type { List, Task } from './types'
@@ -28,7 +29,7 @@ export const createListMutation = Mutation<{ name: string }, List>({
     if (!res.ok) {
       throw new Error('Failed to create list')
     }
-    return res.json()
+    return readJson<List>(res)
   },
   key: false,
   onSuccess: (_list, _params, engine) => {
@@ -49,7 +50,7 @@ export const updateListMutation = Mutation<{ id: string; name: string }, List, s
     if (!res.ok) {
       throw new Error('Failed to update list')
     }
-    return res.json()
+    return readJson<List>(res)
   },
   key: ({ id }) => id,
   onSuccess: (_list, { id }, engine) => {
@@ -105,7 +106,7 @@ export const createTaskMutation = Mutation<{ listId: string; description: string
     if (!res.ok) {
       throw new Error('Failed to create task')
     }
-    return res.json()
+    return readJson<Task>(res)
   },
   key: false,
   onSuccess: (_task, _params, engine) => {
@@ -126,7 +127,7 @@ const patchTask = async (id: number, fields: Partial<Omit<Task, 'id'>>, signal: 
   if (!res.ok) {
     throw new Error('Failed to update task')
   }
-  return res.json()
+  return readJson<Task>(res)
 }
 
 // Editing a description is a one-shot action per task: Save is disabled while the task saves.

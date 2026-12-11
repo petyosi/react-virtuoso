@@ -75,15 +75,15 @@ export const TasksPage: React.ComponentType<RouteParams<'/lists/{id}'>> = ({ id 
     toggleTask({ id: task.id, done: !overlayDone(toggles.get(task.id), tasksData, task) })
   }
 
-  const handleDelete = (id: number) => {
+  const handleDelete = (taskId: number) => {
     if (confirm('Delete this task?')) {
-      deleteTask({ id })
+      deleteTask({ id: taskId })
     }
   }
 
   const list = listsData.data?.find((l) => l.id === listId)
   // A task whose delete succeeded hides until the refetched data drops it.
-  const tasks = (tasksData.data || []).filter((task) => deletes.get(task.id)?.isSuccess !== true)
+  const tasks = (tasksData.data ?? []).filter((task) => deletes.get(task.id)?.isSuccess !== true)
 
   if (listsData.isLoading || tasksData.isLoading) {
     return <div style={{ padding: '20px' }}>Loading...</div>
@@ -93,14 +93,25 @@ export const TasksPage: React.ComponentType<RouteParams<'/lists/{id}'>> = ({ id 
     return (
       <div style={{ padding: '20px' }}>
         <p>List not found</p>
-        <button onClick={() => goToLists({})}>Back to Lists</button>
+        <button
+          onClick={() => {
+            goToLists({})
+          }}
+        >
+          Back to Lists
+        </button>
       </div>
     )
   }
 
   return (
     <div style={{ padding: '20px' }}>
-      <button onClick={() => goToLists({})} style={{ marginBottom: '10px' }}>
+      <button
+        onClick={() => {
+          goToLists({})
+        }}
+        style={{ marginBottom: '10px' }}
+      >
         ← Back to Lists
       </button>
 
@@ -110,7 +121,9 @@ export const TasksPage: React.ComponentType<RouteParams<'/lists/{id}'>> = ({ id 
         <input
           type="text"
           value={newTaskDescription}
-          onChange={(e) => setNewTaskDescription(e.target.value)}
+          onChange={(e) => {
+            setNewTaskDescription(e.target.value)
+          }}
           // Locked while saving: onSuccess clears the input, which would drop text typed meanwhile.
           disabled={createResult.isPending}
           placeholder="New task description"
@@ -121,7 +134,7 @@ export const TasksPage: React.ComponentType<RouteParams<'/lists/{id}'>> = ({ id 
         </button>
         {createResult.isError && (
           <span role="alert" style={{ color: 'red', marginLeft: '10px' }}>
-            Couldn't add the task
+            Couldn’t add the task
           </span>
         )}
       </form>
@@ -152,26 +165,45 @@ export const TasksPage: React.ComponentType<RouteParams<'/lists/{id}'>> = ({ id 
                     <input
                       type="text"
                       value={editingDescription}
-                      onChange={(e) => setEditingDescription(e.target.value)}
+                      onChange={(e) => {
+                        setEditingDescription(e.target.value)
+                      }}
                       // Locked while saving: onSuccess closes the editor, which would drop text typed meanwhile.
                       disabled={update?.isPending === true}
                       style={{ padding: '4px', flex: 1 }}
                     />
-                    <button onClick={() => handleUpdate(task)} disabled={update?.isPending === true} style={{ padding: '4px 12px' }}>
+                    <button
+                      onClick={() => {
+                        handleUpdate(task)
+                      }}
+                      disabled={update?.isPending === true}
+                      style={{ padding: '4px 12px' }}
+                    >
                       {update?.isPending === true ? 'Saving…' : 'Save'}
                     </button>
-                    <button onClick={() => handleCancelEdit(task)} style={{ padding: '4px 12px' }}>
+                    <button
+                      onClick={() => {
+                        handleCancelEdit(task)
+                      }}
+                      style={{ padding: '4px 12px' }}
+                    >
                       Cancel
                     </button>
                     {update?.isError === true && (
                       <span role="alert" style={{ color: 'red' }}>
-                        Couldn't save
+                        Couldn’t save
                       </span>
                     )}
                   </>
                 ) : (
                   <>
-                    <input type="checkbox" checked={done} onChange={() => handleToggleDone(task)} />
+                    <input
+                      type="checkbox"
+                      checked={done}
+                      onChange={() => {
+                        handleToggleDone(task)
+                      }}
+                    />
                     <span
                       style={{
                         flex: 1,
@@ -183,22 +215,43 @@ export const TasksPage: React.ComponentType<RouteParams<'/lists/{id}'>> = ({ id 
                     </span>
                     {toggleFailed(toggles.get(task.id), hiddenToggles.get(task.id) ?? 0) && (
                       <span role="alert" style={{ color: 'red' }}>
-                        Couldn't save{' '}
-                        <button aria-label="Dismiss" onClick={() => hideToggleFailure(task.id)}>
+                        Couldn’t save{' '}
+                        <button
+                          aria-label="Dismiss"
+                          onClick={() => {
+                            hideToggleFailure(task.id)
+                          }}
+                        >
                           ✕
                         </button>
                       </span>
                     )}
-                    <button onClick={() => handleEdit(task)} style={{ padding: '4px 12px' }}>
+                    <button
+                      onClick={() => {
+                        handleEdit(task)
+                      }}
+                      style={{ padding: '4px 12px' }}
+                    >
                       Edit
                     </button>
-                    <button onClick={() => handleDelete(task.id)} disabled={deletion?.isPending === true} style={{ padding: '4px 12px' }}>
+                    <button
+                      onClick={() => {
+                        handleDelete(task.id)
+                      }}
+                      disabled={deletion?.isPending === true}
+                      style={{ padding: '4px 12px' }}
+                    >
                       Delete
                     </button>
                     {deletion?.isError === true && (
                       <span role="alert" style={{ color: 'red' }}>
-                        Couldn't delete{' '}
-                        <button aria-label="Dismiss" onClick={() => dismissDelete(task.id)}>
+                        Couldn’t delete{' '}
+                        <button
+                          aria-label="Dismiss"
+                          onClick={() => {
+                            dismissDelete(task.id)
+                          }}
+                        >
                           ✕
                         </button>
                       </span>

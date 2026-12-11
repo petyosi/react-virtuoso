@@ -17,6 +17,7 @@
     "import/consistent-type-specifier-style": ["error", "prefer-top-level"],
     "promise/prefer-await-to-callbacks": "off",
     "promise/avoid-new": "off",
+    "import/no-unassigned-import": ["error", { "allow": ["**/*.css"] }],
     "promise/prefer-await-to-then": "off",
     "no-console": ["error", { "allow": ["warn", "error"] }],
     "typescript/no-unused-vars": [
@@ -98,12 +99,6 @@
       "files": ["**/vite.config.*", "**/playwright.config.*"],
       "rules": {
         "import/no-nodejs-modules": "off"
-      }
-    },
-    {
-      "files": ["**/.ladle/**"],
-      "rules": {
-        "import/no-unassigned-import": "off"
       }
     }
   ],
