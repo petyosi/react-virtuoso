@@ -83,3 +83,11 @@ export function EffectRefScrollerInitialIndex() {
     </PopupPortal>
   )
 }
+
+export function EffectRefScrollerWindowScroll() {
+  return (
+    <PopupPortal>
+      <Virtuoso components={effectRefComponents} itemContent={itemContent} totalCount={100} useWindowScroll />
+    </PopupPortal>
+  )
+}

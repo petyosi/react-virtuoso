@@ -73,3 +73,13 @@ for (const story of ['fixed-height-initial-index', 'effect-ref-scroller-initial-
     await expect(popup.getByText('Item 60', { exact: true })).toBeInViewport()
   })
 }
+
+test('a window-scrolling popup list with a late custom Scroller ref follows the popup scroll', async ({ baseURL, page }) => {
+  await page.goto(`${baseURL}/?story=popup-portal--effect-ref-scroller-window-scroll&mode=preview`)
+  const popup = await openPopup(page, ['requestAnimationFrame'])
+  await expect(popup.getByText('Item 0', { exact: true })).toBeInViewport()
+  await popup.evaluate(() => {
+    window.scrollTo(0, 1500)
+  })
+  await expect(popup.getByText('Item 55', { exact: true })).toBeInViewport()
+})

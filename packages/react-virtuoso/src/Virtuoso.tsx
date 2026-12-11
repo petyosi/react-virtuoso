@@ -395,31 +395,35 @@ export function buildWindowScroller({ useEmitter, useEmitterValue, usePublisher 
     const customScrollParent = useEmitterValue('customScrollParent')
     const scrollerElRef = React.useRef<HTMLDivElement | null>(null)
     const scrollerRefCallback = useEmitterValue('scrollerRef')
+    const resolveScrollTarget = React.useCallback(
+      () => customScrollParent ?? scrollerElRef.current?.ownerDocument.defaultView ?? null,
+      [customScrollParent]
+    )
     const { scrollByCallback, scrollerRef, scrollToCallback } = useScrollTop(
       scrollContainerStateCallback,
       smoothScrollTargetReached,
       ScrollerComponent,
       scrollerRefCallback,
-      customScrollParent
+      customScrollParent,
+      undefined,
+      resolveScrollTarget
     )
 
     const publishScrollerWindow = usePublisher('scrollerWindow')
     useIsomorphicLayoutEffect(() => {
-      scrollerRef.current = customScrollParent ?? (scrollerElRef.current?.ownerDocument.defaultView as Window)
-      const windowSource = customScrollParent ?? scrollerElRef.current
-      if (windowSource) {
-        publishScrollerWindow(windowOf(windowSource))
+      scrollerRef.current = resolveScrollTarget()
+      if (scrollerRef.current) {
+        publishScrollerWindow(windowOf(scrollerRef.current))
       }
       return () => {
         scrollerRef.current = null
         publishScrollerWindow(undefined)
       }
-    }, [scrollerRef, customScrollParent, publishScrollerWindow])
+    }, [scrollerRef, resolveScrollTarget, publishScrollerWindow])
     // A custom Scroller may assign the forwarded ref from its own passive effect, after the layout effect above.
     React.useEffect(() => {
-      const windowSource = customScrollParent ?? scrollerElRef.current
-      publishScrollerWindow(windowSource ? windowOf(windowSource) : null)
-    }, [customScrollParent, publishScrollerWindow])
+      publishScrollerWindow(scrollerRef.current ? windowOf(scrollerRef.current) : null)
+    }, [scrollerRef, resolveScrollTarget, publishScrollerWindow])
 
     useEmitter('windowScrollTo', scrollToCallback)
     useEmitter('windowScrollBy', scrollByCallback)
