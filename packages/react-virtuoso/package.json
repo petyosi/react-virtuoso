@@ -73,7 +73,7 @@
     "playwright": "catalog:",
     "react": "catalog:",
     "react-dom": "catalog:",
-    "react-router-dom": "^6.14.0",
+    "react-router-dom": "^6.30.6",
     "typescript": "catalog:",
     "uuid": "^14.0.1",
     "vite": "catalog:",
