@@ -1,5 +1,11 @@
 # @virtuoso.dev/reactive-engine-examples
 
+## 0.0.24
+
+### Patch Changes
+
+- [#1614](https://github.com/petyosi/react-virtuoso/pull/1614) [`a48f479`](https://github.com/petyosi/react-virtuoso/commit/a48f479b5c4e333e035a62ae0ec64dc4f61d7b27) Thanks [@petyosi](https://github.com/petyosi)! - Lint and type check the example apps in CI, and fix the errors that this finds.
+
 ## 0.0.23
 
 ### Patch Changes
