@@ -1,5 +1,13 @@
 # @virtuoso.dev/virtuoso.dev
 
+## 0.0.27
+
+### Patch Changes
+
+- Updated dependencies [[`29cc1a9`](https://github.com/petyosi/react-virtuoso/commit/29cc1a9e6cccc4997b367cbe07ff794f0c0924d4)]:
+  - @virtuoso.dev/data-table@0.6.7
+  - @virtuoso.dev/masonry@1.4.4
+
 ## 0.0.26
 
 ### Patch Changes

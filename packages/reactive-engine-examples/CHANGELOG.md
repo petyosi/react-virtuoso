@@ -1,5 +1,11 @@
 # @virtuoso.dev/reactive-engine-examples
 
+## 0.0.23
+
+### Patch Changes
+
+- [#1608](https://github.com/petyosi/react-virtuoso/pull/1608) [`9a875f9`](https://github.com/petyosi/react-virtuoso/commit/9a875f97e3d580b4a098ca287f8c04c9c428bddc) Thanks [@petyosi](https://github.com/petyosi)! - Todo app: the ✕ on a task's toggle error hides the error again after a new failure of the same task.
+
 ## 0.0.22
 
 ### Patch Changes
