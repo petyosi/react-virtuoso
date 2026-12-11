@@ -24,7 +24,7 @@ export function ListsPage() {
   const [editingId, setEditingId] = useCell(editingId$)
   const [editingName, setEditingName] = useState('')
 
-  const handleCreate = (e: React.FormEvent) => {
+  const handleCreate = (e: React.SubmitEvent) => {
     e.preventDefault()
     if (newListName.trim()) {
       // The input clears when the list is created, in createListMutation's onSuccess.
