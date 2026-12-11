@@ -43,7 +43,7 @@ export const TasksPage: React.ComponentType<RouteParams<'/lists/{id}'>> = ({ id 
   const [editingId, setEditingId] = useCell(editingTaskId$)
   const [editingDescription, setEditingDescription] = useState('')
 
-  const handleCreate = (e: React.FormEvent) => {
+  const handleCreate = (e: React.SubmitEvent) => {
     e.preventDefault()
     if (newTaskDescription.trim()) {
       // The input clears when the task is created, in createTaskMutation's onSuccess.
