@@ -180,8 +180,11 @@ export function overlayDone(
 // query has caught up (see cleanUpToggles).
 /** Per task, how many toggle failures the user has hidden with ✕. */
 export const hiddenToggleFailures$ = Cell<ReadonlyMap<number, number>>(new Map())
-/** Hides the toggle failures a task has now. A later failure shows again. */
-export const hideToggleFailures$ = Stream<number>()
+/**
+ * Hides the toggle failures a task has now. A later failure shows again. Not distinct: the user can hide the same task's
+ * failures again after a new failure.
+ */
+export const hideToggleFailures$ = Stream<number>(false)
 
 /**
  * True when the newest toggle outcome for a task is a failure the user has not hidden. A tie counts as a failure. A

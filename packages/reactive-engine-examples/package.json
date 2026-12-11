@@ -7,7 +7,8 @@
     "dev:basic": "vite serve basic",
     "dev:todo": "vite serve todo-app",
     "build:basic": "vite build basic",
-    "build:todo": "vite build todo-app"
+    "build:todo": "vite build todo-app",
+    "test": "vitest --run"
   },
   "dependencies": {
     "@virtuoso.dev/reactive-engine-core": "workspace:*",
@@ -23,6 +24,7 @@
     "@types/react-dom": "catalog:",
     "@vitejs/plugin-react": "catalog:",
     "typescript": "catalog:",
-    "vite": "catalog:"
+    "vite": "catalog:",
+    "vitest": "catalog:"
   }
 }
