@@ -16,7 +16,12 @@ function AppContent() {
   return (
     <div style={{ backgroundColor, color: textColor, minHeight: '100vh' }}>
       <div style={{ padding: '10px', borderBottom: `1px solid ${theme === 'dark' ? '#333' : '#ccc'}` }}>
-        <button onClick={() => toggleTheme()} style={{ padding: '8px 16px' }}>
+        <button
+          onClick={() => {
+            toggleTheme()
+          }}
+          style={{ padding: '8px 16px' }}
+        >
           Toggle Theme ({theme})
         </button>
       </div>

@@ -17,10 +17,7 @@ e.link(
   e.pipe(
     toggleTheme$,
     e.withLatestFrom(theme$),
-    e.map(([, currentTheme]) => {
-      console.log('Toggling theme from', currentTheme)
-      return currentTheme === 'light' ? 'dark' : 'light'
-    })
+    e.map(([, currentTheme]) => (currentTheme === 'light' ? 'dark' : 'light'))
   ),
   theme$
 )

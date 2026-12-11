@@ -70,7 +70,7 @@ export function ListsPage() {
   }
 
   // A list whose delete succeeded hides until the refetched data drops it.
-  const lists = (listsData.data || []).filter((list) => deletes.get(list.id)?.isSuccess !== true)
+  const lists = (listsData.data ?? []).filter((list) => deletes.get(list.id)?.isSuccess !== true)
 
   return (
     <div style={{ padding: '20px' }}>
@@ -80,7 +80,9 @@ export function ListsPage() {
         <input
           type="text"
           value={newListName}
-          onChange={(e) => setNewListName(e.target.value)}
+          onChange={(e) => {
+            setNewListName(e.target.value)
+          }}
           // Locked while saving: onSuccess clears the input, which would drop text typed meanwhile.
           disabled={createResult.isPending}
           placeholder="New list name"
@@ -91,7 +93,7 @@ export function ListsPage() {
         </button>
         {createResult.isError && (
           <span role="alert" style={{ color: 'red', marginLeft: '10px' }}>
-            Couldn't create the list
+            Couldn’t create the list
           </span>
         )}
       </form>
@@ -121,39 +123,73 @@ export function ListsPage() {
                     <input
                       type="text"
                       value={editingName}
-                      onChange={(e) => setEditingName(e.target.value)}
+                      onChange={(e) => {
+                        setEditingName(e.target.value)
+                      }}
                       // Locked while saving: onSuccess closes the editor, which would drop text typed meanwhile.
                       disabled={update?.isPending === true}
                       style={{ padding: '4px', flex: 1 }}
                     />
-                    <button onClick={() => handleUpdate(list.id)} disabled={update?.isPending === true} style={{ padding: '4px 12px' }}>
+                    <button
+                      onClick={() => {
+                        handleUpdate(list.id)
+                      }}
+                      disabled={update?.isPending === true}
+                      style={{ padding: '4px 12px' }}
+                    >
                       {update?.isPending === true ? 'Saving…' : 'Save'}
                     </button>
-                    <button onClick={() => handleCancelEdit(list.id)} style={{ padding: '4px 12px' }}>
+                    <button
+                      onClick={() => {
+                        handleCancelEdit(list.id)
+                      }}
+                      style={{ padding: '4px 12px' }}
+                    >
                       Cancel
                     </button>
                     {update?.isError === true && (
                       <span role="alert" style={{ color: 'red' }}>
-                        Couldn't save
+                        Couldn’t save
                       </span>
                     )}
                   </>
                 ) : (
                   <>
                     <span style={{ flex: 1 }}>{name}</span>
-                    <button onClick={() => handleViewTasks(list.id)} style={{ padding: '4px 12px' }}>
+                    <button
+                      onClick={() => {
+                        handleViewTasks(list.id)
+                      }}
+                      style={{ padding: '4px 12px' }}
+                    >
                       View Tasks
                     </button>
-                    <button onClick={() => handleEdit(list)} style={{ padding: '4px 12px' }}>
+                    <button
+                      onClick={() => {
+                        handleEdit(list)
+                      }}
+                      style={{ padding: '4px 12px' }}
+                    >
                       Edit
                     </button>
-                    <button onClick={() => handleDelete(list.id)} disabled={deletion?.isPending === true} style={{ padding: '4px 12px' }}>
+                    <button
+                      onClick={() => {
+                        handleDelete(list.id)
+                      }}
+                      disabled={deletion?.isPending === true}
+                      style={{ padding: '4px 12px' }}
+                    >
                       Delete
                     </button>
                     {deletion?.isError === true && (
                       <span role="alert" style={{ color: 'red' }}>
-                        Couldn't delete{' '}
-                        <button aria-label="Dismiss" onClick={() => dismissDelete(list.id)}>
+                        Couldn’t delete{' '}
+                        <button
+                          aria-label="Dismiss"
+                          onClick={() => {
+                            dismissDelete(list.id)
+                          }}
+                        >
                           ✕
                         </button>
                       </span>

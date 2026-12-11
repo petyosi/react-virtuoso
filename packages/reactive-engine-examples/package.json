@@ -8,7 +8,9 @@
     "dev:todo": "vite serve todo-app",
     "build:basic": "vite build basic",
     "build:todo": "vite build todo-app",
-    "test": "vitest --run"
+    "test": "vitest --run",
+    "lint": "oxlint --type-aware --type-check",
+    "typecheck": "tsgo --noEmit"
   },
   "dependencies": {
     "@virtuoso.dev/reactive-engine-core": "workspace:*",

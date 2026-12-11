@@ -1,5 +1,7 @@
 import { Query } from '@virtuoso.dev/reactive-engine-query'
 
+import { readJson } from './api'
+
 import type { List, Task } from './types'
 
 const API_BASE = 'http://localhost:3001'
@@ -10,7 +12,7 @@ export const listsQuery = Query<void, List[]>({
     if (!res.ok) {
       throw new Error('Failed to fetch lists')
     }
-    return res.json()
+    return readJson<List[]>(res)
   },
   initialParams: undefined,
 })
@@ -21,7 +23,8 @@ export const tasksQuery = Query<{ listId: string }, Task[]>({
     if (!res.ok) {
       throw new Error('Failed to fetch tasks')
     }
-    return res.json().then((data) => data.filter((task: Task) => task.listId === listId))
+    const tasks = await readJson<Task[]>(res)
+    return tasks.filter((task) => task.listId === listId)
   },
   initialParams: { listId: '' },
 })

@@ -16,10 +16,7 @@ e.link(
   e.pipe(
     tasks$,
     e.filter((state) => state !== null),
-    e.map((params) => {
-      const pathParams = Array.isArray(params) ? params[0] : params!
-      return { listId: pathParams.id }
-    })
+    e.map((params) => ({ listId: params.id }))
   ),
   tasksQuery.params$
 )
