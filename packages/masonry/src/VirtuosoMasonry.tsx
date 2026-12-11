@@ -5,7 +5,7 @@ import { Realm, RealmContext, useCellValue, useCellValues, useRealm } from '@vir
 
 import { DefaultItemContent, itemContent$ } from './content'
 import { context$, data$ } from './data'
-import { listOffset$, scrollHeight$, scrollTop$, useWindowScroll$, viewportHeight$, viewportWidth$ } from './dom'
+import { customScrollParent$, listOffset$, scrollHeight$, scrollTop$, useWindowScroll$, viewportHeight$, viewportWidth$ } from './dom'
 import { masonryItemsState$ } from './masonry-item-state'
 import { absoluteSizes$, columnCount$, indexesInColumns$, initialItemCount$, knownSizes$, masonryRanges$ } from './masonry-sizes'
 
@@ -33,6 +33,23 @@ export interface VirtuosoMasonryProps<Data, Context> extends ScrollerProps {
    * Additional data to be passed to the item content component. This prop is optional.
    */
   context?: Context
+  /**
+   * Pass a reference to a scrollable parent element, so that the masonry won't wrap in its own scroll element.
+   * Useful when the masonry shares a scrollable container with additional content.
+   * Takes precedence over `useWindowScroll`.
+   *
+   * @example
+   * ```tsx
+   * const [scrollParent, setScrollParent] = useState<HTMLDivElement | null>(null)
+   * return (
+   *   <div ref={setScrollParent} style={{ height: 500, overflowY: 'auto' }}>
+   *     <header>Scrolls along with the items</header>
+   *     <VirtuosoMasonry columnCount={3} customScrollParent={scrollParent} data={items} />
+   *   </div>
+   * )
+   * ```
+   */
+  customScrollParent?: HTMLElement | null
   /**
    * The data array to be rendered. This prop is required.
    * Each item will be passed to the {@link ItemContent} component for rendering.
@@ -83,7 +100,16 @@ export interface VirtuosoMasonryProps<Data, Context> extends ScrollerProps {
  */
 export const VirtuosoMasonry = forwardRef<Record<string, never>, VirtuosoMasonryProps<unknown, unknown>>(
   (
-    { columnCount, context, data, initialItemCount = 0, ItemContent = DefaultItemContent, useWindowScroll = false, ...scrollerProps },
+    {
+      columnCount,
+      context,
+      customScrollParent = null,
+      data,
+      initialItemCount = 0,
+      ItemContent = DefaultItemContent,
+      useWindowScroll = false,
+      ...scrollerProps
+    },
     ref
   ) => {
     const realm = useMemo(() => {
@@ -94,6 +120,7 @@ export const VirtuosoMasonry = forwardRef<Record<string, never>, VirtuosoMasonry
       r.pubIn({
         [columnCount$]: columnCount,
         [context$]: context,
+        [customScrollParent$]: customScrollParent,
         [data$]: data.slice(),
         [initialItemCount$]: initialItemCount,
         [itemContent$]: ItemContent,
@@ -110,6 +137,7 @@ export const VirtuosoMasonry = forwardRef<Record<string, never>, VirtuosoMasonry
       realm.pubIn({
         [columnCount$]: columnCount,
         [context$]: context,
+        [customScrollParent$]: customScrollParent,
         [data$]: data.slice(),
       })
     })
@@ -131,6 +159,10 @@ const SSRObserverShim = {
   unobserve: () => {},
 }
 
+function listOffsetInScrollParent(element: HTMLElement, scrollParent: HTMLElement) {
+  return element.getBoundingClientRect().top - scrollParent.getBoundingClientRect().top - scrollParent.clientTop
+}
+
 const VirtuosoScroller: React.FC<ScrollerProps> = ({ style: passedStyle, ...htmlProps }) => {
   const realm = useRealm()
 
@@ -146,6 +178,7 @@ const VirtuosoScroller: React.FC<ScrollerProps> = ({ style: passedStyle, ...html
       const length = entries.length
       const columnCount = realm.getValue(columnCount$)
       const useWindowScroll = realm.getValue(useWindowScroll$)
+      const customScrollParent = realm.getValue(customScrollParent$)
 
       const results: SizeRange[][] = Array.from({ length: columnCount }, () => [])
       const absoluteSizes: Record<number, number> = {}
@@ -158,6 +191,15 @@ const VirtuosoScroller: React.FC<ScrollerProps> = ({ style: passedStyle, ...html
         const element = entry.target as HTMLDivElement
 
         if (element === scrollerRef.current) {
+          if (customScrollParent !== null) {
+            pubPayload[scrollHeight$] = customScrollParent.scrollHeight
+            pubPayload[scrollTop$] = customScrollParent.scrollTop
+            pubPayload[viewportHeight$] = customScrollParent.clientHeight
+            pubPayload[viewportWidth$] = element.clientWidth
+            pubPayload[listOffset$] = listOffsetInScrollParent(element, customScrollParent)
+            continue
+          }
+
           const theWindow = element.ownerDocument.defaultView!
 
           pubPayload[scrollHeight$] = useWindowScroll ? theWindow.document.documentElement.scrollHeight : element.scrollHeight
@@ -293,10 +335,15 @@ const VirtuosoScroller: React.FC<ScrollerProps> = ({ style: passedStyle, ...html
     [observer, onScroll]
   )
 
-  const [itemsState, ItemContent, useWindowScroll] = useCellValues(masonryItemsState$, itemContent$, useWindowScroll$)
+  const [itemsState, ItemContent, useWindowScroll, customScrollParent] = useCellValues(
+    masonryItemsState$,
+    itemContent$,
+    useWindowScroll$,
+    customScrollParent$
+  )
 
   useEffect(() => {
-    if (useWindowScroll) {
+    if (useWindowScroll && customScrollParent === null) {
       const theWin = scrollerRef.current?.ownerDocument.defaultView!
 
       const handleWindowScroll = () => {
@@ -314,20 +361,51 @@ const VirtuosoScroller: React.FC<ScrollerProps> = ({ style: passedStyle, ...html
       }
     }
     return undefined
-  }, [useWindowScroll, realm])
+  }, [useWindowScroll, customScrollParent, realm])
 
-  const builtInStyle: CSSProperties = useWindowScroll
-    ? {
-        boxSizing: 'border-box',
-        display: 'flex',
-        flexDirection: 'row',
+  useEffect(() => {
+    if (customScrollParent === null) {
+      return undefined
+    }
+
+    const handleScrollParentUpdate = () => {
+      realm.pubIn({
+        [listOffset$]: scrollerRef.current ? listOffsetInScrollParent(scrollerRef.current, customScrollParent) : 0,
+        [scrollHeight$]: customScrollParent.scrollHeight,
+        [scrollTop$]: customScrollParent.scrollTop,
+        [viewportHeight$]: customScrollParent.clientHeight,
+      })
+    }
+    const scrollParentWindow = customScrollParent.ownerDocument.defaultView ?? window
+    const scrollParentObserver = new scrollParentWindow.ResizeObserver(handleScrollParentUpdate)
+    scrollParentObserver.observe(customScrollParent, { box: 'border-box' })
+    customScrollParent.addEventListener('scroll', handleScrollParentUpdate)
+    handleScrollParentUpdate()
+    return () => {
+      customScrollParent.removeEventListener('scroll', handleScrollParentUpdate)
+      scrollParentObserver.disconnect()
+      // Observing the scroller again measures it anew, so it does not keep the scroll parent's values
+      const scroller = scrollerRef.current
+      if (scroller !== null) {
+        observer.unobserve(scroller)
+        observer.observe(scroller, { box: 'border-box' })
       }
-    : {
-        boxSizing: 'border-box',
-        display: 'flex',
-        flexDirection: 'row',
-        overflowY: 'scroll',
-      }
+    }
+  }, [customScrollParent, observer, realm])
+
+  const builtInStyle: CSSProperties =
+    useWindowScroll || customScrollParent !== null
+      ? {
+          boxSizing: 'border-box',
+          display: 'flex',
+          flexDirection: 'row',
+        }
+      : {
+          boxSizing: 'border-box',
+          display: 'flex',
+          flexDirection: 'row',
+          overflowY: 'scroll',
+        }
 
   return (
     <div
