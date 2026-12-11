@@ -25,7 +25,8 @@ export default function useScrollTop(
   scrollerElement: any,
   scrollerRefCallback: (ref: ScrollerRef) => void = u.noop,
   customScrollParent?: HTMLElement,
-  horizontalDirection?: boolean
+  horizontalDirection?: boolean,
+  resolveScrollTarget?: () => ScrollerRef
 ) {
   const scrollerRef = React.useRef<HTMLElement | null | Window>(null)
   const scrollTopTarget = React.useRef<any>(null)
@@ -84,7 +85,14 @@ export default function useScrollTop(
   )
 
   React.useEffect(() => {
-    const localRef = customScrollParent ?? scrollerRef.current!
+    // A custom Scroller may attach its element from a passive effect. Those run before this one, so resolve again here.
+    if (resolveScrollTarget) {
+      scrollerRef.current = resolveScrollTarget()
+    }
+    const localRef = customScrollParent ?? scrollerRef.current
+    if (!localRef) {
+      return
+    }
 
     scrollerRefCallback(customScrollParent ?? scrollerRef.current)
     handler({ suppressFlushSync: true, target: localRef } as unknown as Event)
@@ -94,7 +102,7 @@ export default function useScrollTop(
       scrollerRefCallback(null)
       localRef.removeEventListener('scroll', handler)
     }
-  }, [scrollerRef, handler, scrollerElement, scrollerRefCallback, customScrollParent])
+  }, [scrollerRef, handler, scrollerElement, scrollerRefCallback, customScrollParent, resolveScrollTarget])
 
   function scrollToCallback(location: ScrollToOptions) {
     const scrollerElement = scrollerRef.current

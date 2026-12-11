@@ -140,7 +140,8 @@ function VirtualizedCards({ scrollerProps: { style, ...htmlProps }, Card, CardHe
       return
     }
     let active = true
-    const observer = new ResizeObserver(() => {
+    const ownerWindow = list.ownerDocument.defaultView ?? globalThis
+    const observer = new ownerWindow.ResizeObserver(() => {
       if (active) {
         measure()
       }

@@ -10,6 +10,7 @@ import { systemToComponent } from './react-urx'
 import * as u from './urx'
 import { VirtuosoMockContext } from './utils/context'
 import { correctItemSize } from './utils/correctItemSize'
+import { windowOf } from './utils/ownerWindow'
 import { positionStickyCssValue } from './utils/positionStickyCssValue'
 
 import type { GroupedVirtuosoHandle, GroupedVirtuosoProps, VirtuosoHandle, VirtuosoProps } from './component-interfaces/Virtuoso'
@@ -350,6 +351,20 @@ export function buildScroller({ useEmitter, useEmitterValue, usePublisher }: Hoo
       [ctx, scrollContainerStateCallback, smoothScrollTargetReached]
     )
 
+    const publishScrollerWindow = usePublisher('scrollerWindow')
+    useIsomorphicLayoutEffect(() => {
+      if (scrollerRef.current) {
+        publishScrollerWindow(windowOf(scrollerRef.current))
+      }
+      return () => {
+        publishScrollerWindow(undefined)
+      }
+    }, [publishScrollerWindow, scrollerRef, ScrollerComponent])
+    // A custom Scroller may assign the forwarded ref from its own passive effect, after the layout effect above.
+    React.useEffect(() => {
+      publishScrollerWindow(scrollerRef.current ? windowOf(scrollerRef.current) : null)
+    }, [publishScrollerWindow, scrollerRef, ScrollerComponent])
+
     useEmitter('scrollTo', ctx ? mockScrollToCallback : scrollToCallback)
     useEmitter('scrollBy', scrollByCallback)
     const defaultStyle = horizontalDirection ? horizontalScrollerStyle : scrollerStyle
@@ -380,20 +395,35 @@ export function buildWindowScroller({ useEmitter, useEmitterValue, usePublisher 
     const customScrollParent = useEmitterValue('customScrollParent')
     const scrollerElRef = React.useRef<HTMLDivElement | null>(null)
     const scrollerRefCallback = useEmitterValue('scrollerRef')
+    const resolveScrollTarget = React.useCallback(
+      () => customScrollParent ?? scrollerElRef.current?.ownerDocument.defaultView ?? null,
+      [customScrollParent]
+    )
     const { scrollByCallback, scrollerRef, scrollToCallback } = useScrollTop(
       scrollContainerStateCallback,
       smoothScrollTargetReached,
       ScrollerComponent,
       scrollerRefCallback,
-      customScrollParent
+      customScrollParent,
+      undefined,
+      resolveScrollTarget
     )
 
+    const publishScrollerWindow = usePublisher('scrollerWindow')
     useIsomorphicLayoutEffect(() => {
-      scrollerRef.current = customScrollParent ?? (scrollerElRef.current?.ownerDocument.defaultView as Window)
+      scrollerRef.current = resolveScrollTarget()
+      if (scrollerRef.current) {
+        publishScrollerWindow(windowOf(scrollerRef.current))
+      }
       return () => {
         scrollerRef.current = null
+        publishScrollerWindow(undefined)
       }
-    }, [scrollerRef, customScrollParent])
+    }, [scrollerRef, resolveScrollTarget, publishScrollerWindow])
+    // A custom Scroller may assign the forwarded ref from its own passive effect, after the layout effect above.
+    React.useEffect(() => {
+      publishScrollerWindow(scrollerRef.current ? windowOf(scrollerRef.current) : null)
+    }, [scrollerRef, resolveScrollTarget, publishScrollerWindow])
 
     useEmitter('windowScrollTo', scrollToCallback)
     useEmitter('windowScrollBy', scrollByCallback)

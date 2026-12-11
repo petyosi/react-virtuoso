@@ -6,6 +6,7 @@ import { recalcSystem } from './recalcSystem'
 import { sizeSystem } from './sizeSystem'
 import { stateFlagsSystem, UP } from './stateFlagsSystem'
 import * as u from './urx'
+import { requestFrame } from './utils/ownerWindow'
 import { simpleMemoize } from './utils/simpleMemoize'
 
 import type { ListItem } from './interfaces'
@@ -21,7 +22,7 @@ type UpwardFixState = [number, ListItem<any>[], number, number, ResizeJump | und
  */
 export const upwardScrollFixSystem = u.system(
   ([
-    { deviation, deviationCommitted, scrollBy, scrollingInProgress, scrollTop },
+    { deviation, deviationCommitted, scrollBy, scrollerWindow, scrollingInProgress, scrollTop },
     { isAtBottom, isScrolling, lastJumpDueToItemResize, scrollDirection },
     { listState },
     { beforeUnshiftWith, gap, shiftWithOffset, sizes },
@@ -122,7 +123,7 @@ export const upwardScrollFixSystem = u.system(
       const { offset } = pendingPrepend
       pendingPrepend = null
       u.publish(scrollBy, { top: offset })
-      requestAnimationFrame(() => {
+      requestFrame(u.getValue(scrollerWindow), () => {
         u.publish(deviation, 0)
         u.publish(recalcInProgress, false)
       })
@@ -215,7 +216,7 @@ export const upwardScrollFixSystem = u.system(
         // subtree without layout effects, SSR — fall back to the historic
         // deferred scroll. The worst case is the behaviour before this change,
         // never worse.
-        requestAnimationFrame(compensatePrepend)
+        requestFrame(u.getValue(scrollerWindow), compensatePrepend)
       }
     )
 

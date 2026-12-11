@@ -1,9 +1,11 @@
-export function skipFrames(frameCount: number, callback: () => void) {
+import { requestFrame } from './ownerWindow'
+
+export function skipFrames(frameCount: number, callback: () => void, target: null | undefined | Window = null) {
   if (frameCount === 0) {
     callback()
   } else {
-    requestAnimationFrame(() => {
-      skipFrames(frameCount - 1, callback)
+    requestFrame(target, () => {
+      skipFrames(frameCount - 1, callback, target)
     })
   }
 }
