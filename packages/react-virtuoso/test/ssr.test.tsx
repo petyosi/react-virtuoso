@@ -54,6 +54,46 @@ describe('SSR List', () => {
     expect(document.querySelector('#root > div > div > div')?.innerHTML).toEqual('Item 10')
   })
 
+  it('renders items from the initial top most item index when data is not set', () => {
+    const html = ReactDOMServer.renderToString(
+      <Virtuoso
+        id="root"
+        initialItemCount={3}
+        initialTopMostItemIndex={50}
+        itemContent={(index: number) => `Item ${index}`}
+        totalCount={100}
+      />
+    )
+    const { document } = new JSDOM(html).window
+    const items = Array.from(document.querySelector('#root > div > div')!.children).map((item) => item.innerHTML)
+
+    expect(items).toEqual(['Item 50', 'Item 51', 'Item 52'])
+  })
+
+  it('renders only the items left after the initial top most item index when data is not set', () => {
+    const html = ReactDOMServer.renderToString(
+      <Virtuoso
+        id="root"
+        initialItemCount={3}
+        initialTopMostItemIndex={99}
+        itemContent={(index: number) => `Item ${index}`}
+        totalCount={100}
+      />
+    )
+    const { document } = new JSDOM(html).window
+    const items = Array.from(document.querySelector('#root > div > div')!.children).map((item) => item.innerHTML)
+
+    expect(items).toEqual(['Item 99'])
+  })
+
+  it('renders no items when the total count is 0', () => {
+    const html = ReactDOMServer.renderToString(
+      <Virtuoso id="root" initialItemCount={3} itemContent={(index: number) => `Item ${index}`} totalCount={0} />
+    )
+
+    expect(html).not.toMatch('Item')
+  })
+
   it('renders 3 groups and their children', () => {
     const html = ReactDOMServer.renderToString(<GroupedVirtuoso groupCounts={[10, 10, 10, 10, 10]} id="root" initialItemCount={25} />)
     const { document } = new JSDOM(html).window
