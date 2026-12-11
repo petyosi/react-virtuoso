@@ -62,3 +62,14 @@ test("a popup list scrolls to its initial item while the opener's requestAnimati
   const popup = await openPopup(page, ['requestAnimationFrame'])
   await expect(popup.getByText('Item 60', { exact: true })).toBeInViewport()
 })
+
+for (const story of ['fixed-height-initial-index', 'effect-ref-scroller-initial-index']) {
+  test(`a popup list scrolls to its initial item while the opener's requestAnimationFrame is idle (${story})`, async ({
+    baseURL,
+    page,
+  }) => {
+    await page.goto(`${baseURL}/?story=popup-portal--${story}&mode=preview`)
+    const popup = await openPopup(page, ['requestAnimationFrame'])
+    await expect(popup.getByText('Item 60', { exact: true })).toBeInViewport()
+  })
+}

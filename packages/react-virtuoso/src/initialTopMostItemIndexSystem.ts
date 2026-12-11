@@ -1,5 +1,5 @@
 import { empty } from './AATree'
-import { domIOSystem } from './domIOSystem'
+import { domIOSystem, withScrollerWindow } from './domIOSystem'
 import { propsReadySystem } from './propsReadySystem'
 import { scrollToIndexSystem } from './scrollToIndexSystem'
 import { sizeSystem } from './sizeSystem'
@@ -81,16 +81,18 @@ export const initialTopMostItemIndexSystem = u.system(
           u.publish(initialItemFinalLocationReached, true)
         })
 
-        skipFrames(
-          4,
-          () => {
-            u.handleNext(scrollTop, () => {
-              u.publish(scrolledToInitialItem, true)
-            })
-            u.publish(scrollToIndex, initialTopMostItemIndex)
-          },
-          u.getValue(scrollerWindow)
-        )
+        withScrollerWindow(scrollerWindow, (target) => {
+          skipFrames(
+            4,
+            () => {
+              u.handleNext(scrollTop, () => {
+                u.publish(scrolledToInitialItem, true)
+              })
+              u.publish(scrollToIndex, initialTopMostItemIndex)
+            },
+            target
+          )
+        })
       }
     )
 

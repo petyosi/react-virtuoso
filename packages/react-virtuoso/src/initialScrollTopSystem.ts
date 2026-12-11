@@ -1,4 +1,4 @@
-import { domIOSystem } from './domIOSystem'
+import { domIOSystem, withScrollerWindow } from './domIOSystem'
 import { listStateSystem } from './listStateSystem'
 import { propsReadySystem } from './propsReadySystem'
 import * as u from './urx'
@@ -23,8 +23,10 @@ export const initialScrollTopSystem = u.system(
             u.filter((state) => state.items.length > 1)
           ),
           () => {
-            requestFrame(u.getValue(scrollerWindow), () => {
-              u.publish(scrollTo, location)
+            withScrollerWindow(scrollerWindow, (target) => {
+              requestFrame(target, () => {
+                u.publish(scrollTo, location)
+              })
             })
           }
         )

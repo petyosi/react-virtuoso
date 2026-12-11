@@ -186,14 +186,25 @@ describe('list engine', () => {
       useFrameClock()
       const INITIAL_INDEX = 300
       const SIZE = 30
-      const { initialTopMostItemIndex, listState, propsReady, scrollTo, scrollTop, sizeRanges, totalCount, viewportHeight } =
-        init(listSystem)
+      const {
+        initialTopMostItemIndex,
+        listState,
+        propsReady,
+        scrollerWindow,
+        scrollTo,
+        scrollTop,
+        sizeRanges,
+        totalCount,
+        viewportHeight,
+      } = init(listSystem)
 
       publish(initialTopMostItemIndex, INITIAL_INDEX)
       publish(scrollTop, 0)
       publish(viewportHeight, 200)
       publish(totalCount, 1000)
       publish(propsReady, true)
+      // The scroller's mount effect publishes its window; null keeps the global requestAnimationFrame.
+      publish(scrollerWindow, null)
       expect(getValue(listState)).toMatchObject({
         items: [{ index: INITIAL_INDEX, offset: 0, size: 0 }],
       })
@@ -220,14 +231,24 @@ describe('list engine', () => {
       useFrameClock()
       const INITIAL_INDEX = 300
       const SIZE = 30
-      const { fixedItemHeight, initialTopMostItemIndex, listState, propsReady, scrollTo, scrollTop, totalCount, viewportHeight } =
-        init(listSystem)
+      const {
+        fixedItemHeight,
+        initialTopMostItemIndex,
+        listState,
+        propsReady,
+        scrollerWindow,
+        scrollTo,
+        scrollTop,
+        totalCount,
+        viewportHeight,
+      } = init(listSystem)
 
       publish(initialTopMostItemIndex, INITIAL_INDEX)
       publish(scrollTop, 0)
       publish(viewportHeight, 200)
       publish(totalCount, 1000)
       publish(propsReady, true)
+      publish(scrollerWindow, null)
       publish(fixedItemHeight, SIZE)
       expect(getValue(listState)).toMatchObject({
         items: [],
@@ -253,14 +274,24 @@ describe('list engine', () => {
       useFrameClock()
       const SIZE = 30
       const OFFSET = 40
-      const { fixedItemHeight, initialTopMostItemIndex, listState, propsReady, scrollTo, scrollTop, totalCount, viewportHeight } =
-        init(listSystem)
+      const {
+        fixedItemHeight,
+        initialTopMostItemIndex,
+        listState,
+        propsReady,
+        scrollerWindow,
+        scrollTo,
+        scrollTop,
+        totalCount,
+        viewportHeight,
+      } = init(listSystem)
 
       publish(initialTopMostItemIndex, { index: 0, offset: OFFSET })
       publish(scrollTop, 0)
       publish(viewportHeight, 200)
       publish(totalCount, 1000)
       publish(propsReady, true)
+      publish(scrollerWindow, null)
       publish(fixedItemHeight, SIZE)
       expect(getValue(listState)).toMatchObject({
         items: [],
@@ -376,6 +407,7 @@ describe('list engine', () => {
         initialTopMostItemIndex,
         listState,
         propsReady,
+        scrollerWindow,
         scrollBy,
         scrollContainerState,
         scrollTo,
@@ -389,6 +421,7 @@ describe('list engine', () => {
       publish(viewportHeight, 200)
       publish(totalCount, 1000)
       publish(propsReady, true)
+      publish(scrollerWindow, null)
       expect(getValue(listState)).toMatchObject({
         items: [{ index: INITIAL_INDEX, offset: 0, size: 0 }],
       })
@@ -933,13 +966,15 @@ describe('list engine', () => {
     it('preserves the snapshot through repeated restores without a header', async () => {
       useFrameClock()
       async function restore(savedScrollTop: number) {
-        const { didMount, gap, propsReady, restoreStateFrom, scrollTo, scrollTop, totalCount, viewportHeight } = init(listSystem)
+        const { didMount, gap, propsReady, scrollerWindow, restoreStateFrom, scrollTo, scrollTop, totalCount, viewportHeight } =
+          init(listSystem)
         publish(restoreStateFrom, { ranges: [{ endIndex: Infinity, size: SIZE, startIndex: 0 }], scrollTop: savedScrollTop })
         publish(scrollTop, 0)
         publish(viewportHeight, 200)
         publish(totalCount, 1000)
         publish(gap, GAP)
         publish(propsReady, true)
+        publish(scrollerWindow, null)
         const sub = vi.fn()
         subscribe(scrollTo, sub)
         publish(didMount, true)

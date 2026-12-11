@@ -6,8 +6,8 @@ export function ownerWindow(element: Element): OwnerWindow {
   return (element.ownerDocument.defaultView ?? window) as OwnerWindow
 }
 
-export function requestFrame(target: null | Window, callback: FrameRequestCallback) {
-  return target === null ? requestAnimationFrame(callback) : target.requestAnimationFrame(callback)
+export function requestFrame(target: null | undefined | Window, callback: FrameRequestCallback) {
+  return target ? target.requestAnimationFrame(callback) : requestAnimationFrame(callback)
 }
 
 export function windowOf(target: Element | Window): null | Window {

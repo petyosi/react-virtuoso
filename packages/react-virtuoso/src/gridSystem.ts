@@ -1,5 +1,5 @@
 import { rangeComparator, tupleComparator } from './comparators'
-import { domIOSystem } from './domIOSystem'
+import { domIOSystem, withScrollerWindow } from './domIOSystem'
 import { getInitialTopMostItemIndexNumber, initialTopMostItemIndexIsZero } from './initialTopMostItemIndexSystem'
 import { loggerSystem } from './loggerSystem'
 import { propsReadySystem } from './propsReadySystem'
@@ -136,13 +136,15 @@ export const gridSystem = /*#__PURE__*/ u.system(
 
         u.publish(scrollScheduled, true)
 
-        skipFrames(
-          1,
-          () => {
-            u.publish(scrollToIndex, initialTopMostItemIndex)
-          },
-          u.getValue(scrollerWindow)
-        )
+        withScrollerWindow(scrollerWindow, (target) => {
+          skipFrames(
+            1,
+            () => {
+              u.publish(scrollToIndex, initialTopMostItemIndex)
+            },
+            target
+          )
+        })
 
         u.handleNext(u.pipe(scrollTop), () => {
           // this refreshes the sizeRangeSystem start/endOffset
