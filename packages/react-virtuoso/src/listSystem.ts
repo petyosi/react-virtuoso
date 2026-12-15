@@ -95,6 +95,7 @@ export const listSystem = u.system(
   ]) => {
     const { listState, minOverscanItemCount, topItemsIndexes, rangeChanged, ...flags } = listStateSystemOutput
     u.connect(rangeChanged, featureGroup1.scrollSeekRangeChanged)
+    u.connect(initialItemFinalLocationReached, featureGroup1.scrollSeekInitialLocationReached)
     u.connect(
       u.pipe(
         u.combineLatest(featureGroup1.windowViewportRect, domIO.headerHeight, domIO.fixedHeaderHeight),

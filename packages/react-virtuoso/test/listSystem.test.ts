@@ -308,6 +308,80 @@ describe('list engine', () => {
     })
   })
 
+  describe('scroll seek with an initial location', () => {
+    const INITIAL_INDEX = 300
+    const SIZE = 30
+
+    function setup() {
+      const system = init(listSystem)
+      const {
+        initialTopMostItemIndex,
+        isSeeking,
+        propsReady,
+        scrollerWindow,
+        scrollSeekConfiguration,
+        scrollTop,
+        sizeRanges,
+        totalCount,
+        viewportHeight,
+      } = system
+
+      publish(scrollSeekConfiguration, {
+        enter: (velocity: number) => Math.abs(velocity) > 200,
+        exit: (velocity: number) => Math.abs(velocity) < 30,
+      })
+      publish(initialTopMostItemIndex, INITIAL_INDEX)
+      publish(scrollTop, 0)
+      publish(viewportHeight, 200)
+      publish(totalCount, 1000)
+      publish(propsReady, true)
+      publish(scrollerWindow, null)
+      publish(sizeRanges, [{ endIndex: INITIAL_INDEX, size: SIZE, startIndex: INITIAL_INDEX }])
+
+      const sub = vi.fn()
+      subscribe(isSeeking, sub)
+      return { ...system, sub }
+    }
+
+    it('does not enter while the list scrolls to the initial location', async () => {
+      useFrameClock()
+      const { scrollTo, scrollTop, sub } = setup()
+      // the browser reports the new position with the next frame
+      subscribe(scrollTo, ({ top }) => {
+        requestAnimationFrame(() => {
+          publish(scrollTop, top!)
+        })
+      })
+
+      await vi.advanceTimersByTimeAsync(1000)
+      expect(sub).not.toHaveBeenCalledWith(true)
+    })
+
+    it('measures the next scroll from the initial location', async () => {
+      useFrameClock()
+      const { scrollTop, sub } = setup()
+      await vi.advanceTimersByTimeAsync(100)
+      publish(scrollTop, INITIAL_INDEX * SIZE)
+      await vi.advanceTimersByTimeAsync(1000)
+
+      let position = INITIAL_INDEX * SIZE
+      function scroll(step: number) {
+        for (let frame = 0; frame < 10; frame++) {
+          position += step
+          publish(scrollTop, position)
+          vi.advanceTimersByTime(16)
+        }
+      }
+
+      scroll(5)
+      await vi.advanceTimersByTimeAsync(1000)
+      expect(sub).not.toHaveBeenCalledWith(true)
+
+      scroll(100)
+      expect(sub).toHaveBeenCalledWith(true)
+    })
+  })
+
   describe('scroll to index', () => {
     let sub: any
     let sti: any
