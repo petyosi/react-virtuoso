@@ -223,6 +223,14 @@ export function systemToComponent<SS extends AnySystemSpec, M extends SystemProp
 
     const [handlers] = React.useState(u.curry1to0(buildEventHandlers, system))
 
+    // Settle interrupted scrolls before handlers read the state or new props disable scroll seek.
+    useIsomorphicLayoutEffect(() => {
+      runTimers(true)
+      return () => {
+        runTimers(false)
+      }
+    }, [runTimers])
+
     useIsomorphicLayoutEffect(() => {
       for (const eventName of eventNames) {
         if (eventName in props) {
@@ -233,14 +241,6 @@ export function systemToComponent<SS extends AnySystemSpec, M extends SystemProp
         Object.values(handlers).map(u.reset)
       }
     }, [props, handlers, system])
-
-    // Not before the component mounts: a server render, or one that React discards, never unmounts to stop them.
-    useIsomorphicLayoutEffect(() => {
-      runTimers(true)
-      return () => {
-        runTimers(false)
-      }
-    }, [runTimers])
 
     useIsomorphicLayoutEffect(() => {
       applyPropsToSystem(system, props)

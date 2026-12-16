@@ -180,7 +180,7 @@ describe('timers while mounted', () => {
     expect(isScrolling).toHaveBeenLastCalledWith(false)
   })
 
-  it('report the end of a scroll when the list is hidden and shown again before it', async () => {
+  it('reports an idle list immediately when shown again after a scroll', async () => {
     const isScrolling = vi.fn()
     const activity = (mode: 'hidden' | 'visible') => <React.Activity mode={mode}>{list({ isScrolling })}</React.Activity>
     const { container, rerender } = render(activity('visible'))
@@ -189,8 +189,73 @@ describe('timers while mounted', () => {
     expect(isScrolling).toHaveBeenLastCalledWith(true)
     rerender(activity('hidden'))
     await wait(1000)
+    isScrolling.mockClear()
     rerender(activity('visible'))
-    await wait(1000)
-    expect(isScrolling).toHaveBeenLastCalledWith(false)
+    expect(isScrolling.mock.calls).toEqual([[false]])
+  })
+
+  it.each([true, false])('shows rows immediately after hiding during scroll seek (enabled on reveal: %s)', async (enabled) => {
+    const config = {
+      enter: (velocity: number) => Math.abs(velocity) > 200,
+      exit: (velocity: number) => Math.abs(velocity) < 30,
+    }
+    const activity = (mode: 'hidden' | 'visible', seek = true) => (
+      <React.Activity mode={mode}>
+        {list({
+          components: { ScrollSeekPlaceholder: () => <div>Placeholder</div> },
+          scrollSeekConfiguration: seek && config,
+        })}
+      </React.Activity>
+    )
+    const { container, rerender } = render(activity('visible'))
+    await wait(300)
+    scroll(scrollerOf(container), 240)
+    await wait(50)
+    scroll(scrollerOf(container), 480)
+    await wait(50)
+    expect(container.textContent).toContain('Placeholder')
+
+    rerender(activity('hidden'))
+    await wait(500)
+    rerender(activity('visible', enabled))
+    expect(container.textContent).toContain('Item 20')
+    await wait(200)
+    expect(container.textContent).toContain('Item 20')
+  })
+
+  it('keeps the initial scrollIntoViewOnChange request through Strict Mode effect replay', async () => {
+    const calculateViewLocation = vi.fn(() => null)
+    render(
+      <React.StrictMode>
+        {mock(<Virtuoso data={[1, 2, 3]} fixedItemHeight={24} scrollIntoViewOnChange={() => ({ calculateViewLocation, index: 1 })} />)}
+      </React.StrictMode>
+    )
+    await wait(100)
+    expect(calculateViewLocation).toHaveBeenCalledTimes(1)
+  })
+
+  it('cancels a pending scrollIntoViewOnChange request when the new data needs no scroll', async () => {
+    const calculateViewLocation = vi.fn(() => null)
+    const activity = (mode: 'hidden' | 'visible', totalCount: number) => (
+      <React.Activity mode={mode}>
+        {list({
+          fixedItemHeight: 24,
+          scrollIntoViewOnChange: ({ totalCount }) => totalCount !== 102 && { calculateViewLocation, index: 80 },
+          totalCount,
+        })}
+      </React.Activity>
+    )
+    const { rerender } = render(activity('visible', 100))
+    await wait(300)
+    rerender(activity('visible', 101))
+    rerender(activity('hidden', 101))
+    await wait(500)
+    rerender(activity('visible', 102))
+    await wait(100)
+    expect(calculateViewLocation).not.toHaveBeenCalled()
+
+    rerender(activity('visible', 103))
+    await wait(100)
+    expect(calculateViewLocation).toHaveBeenCalledTimes(1)
   })
 })

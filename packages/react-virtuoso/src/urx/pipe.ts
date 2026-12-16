@@ -66,7 +66,7 @@ let currentScope: TimerScope | undefined
 
 /**
  * Calls `create` and returns its result with a function that starts or stops the timers of the operators created in it.
- * The timers are stopped at first. A stopped timer keeps the value it has to emit, and waits the full interval after the next start.
+ * The first start always waits the full interval. Interrupted timers restart by default.
  */
 export function holdTimers<T>(create: () => T): [T, (running: boolean) => void] {
   const scope: TimerScope = { running: false, timers: [] }
@@ -90,7 +90,7 @@ export function holdTimers<T>(create: () => T): [T, (running: boolean) => void] 
 }
 
 /** @internal */
-function emitLater<T>(interval: number, restart: boolean): Operator<T> {
+function emitLater<T>(interval: number, restart: boolean, onResume: 'flush' | 'restart' = 'restart'): Operator<T> {
   const scope = currentScope
   let currentValue: T
   let emitPending: (() => void) | undefined
@@ -113,7 +113,20 @@ function emitLater<T>(interval: number, restart: boolean): Operator<T> {
     }
   }
 
-  scope?.timers.push(updateTimer)
+  if (scope && onResume === 'flush') {
+    let interrupted = false
+    scope.timers.push(() => {
+      if (scope.running && interrupted) {
+        interrupted = false
+        onTimeout()
+      } else {
+        interrupted = timeout !== undefined
+        updateTimer()
+      }
+    })
+  } else {
+    scope?.timers.push(updateTimer)
+  }
 
   return (done) => {
     const emit = () => {
@@ -131,6 +144,7 @@ function emitLater<T>(interval: number, restart: boolean): Operator<T> {
 
 /**
  * Debounces flowing values at the provided interval in milliseconds.
+ * With `flush`, a timer interrupted by cleanup emits synchronously when the component resumes.
  * [Throttle VS Debounce in SO](https://stackoverflow.com/questions/25991367/difference-between-throttling-and-debouncing-a-function).
  *
  * ```ts
@@ -145,8 +159,8 @@ function emitLater<T>(interval: number, restart: boolean): Operator<T> {
  *  })
  * ```
  */
-export function debounceTime<T>(interval: number): Operator<T> {
-  return emitLater(interval, true)
+export function debounceTime<T>(interval: number, onResume: 'flush' | 'restart' = 'restart'): Operator<T> {
+  return emitLater(interval, true, onResume)
 }
 /**
  * The default [[Comparator]] for [[distinctUntilChanged]] and [[duc]].

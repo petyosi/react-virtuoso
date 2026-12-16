@@ -64,14 +64,20 @@ export const stateFlagsSystem = u.system(([{ footerHeight, headerHeight, scrollB
   // skip 1 to avoid an initial on/off flick
   const isScrolling = u.statefulStreamFromEmitter(
     u.pipe(
-      u.merge(u.pipe(u.duc(scrollTop), u.skip(1), u.mapTo(true)), u.pipe(u.duc(scrollTop), u.skip(1), u.mapTo(false), u.debounceTime(100))),
+      u.merge(
+        u.pipe(u.duc(scrollTop), u.skip(1), u.mapTo(true)),
+        u.pipe(u.duc(scrollTop), u.skip(1), u.mapTo(false), u.debounceTime(100, 'flush'))
+      ),
       u.distinctUntilChanged()
     ),
     false
   )
 
   const isScrollingBy = u.statefulStreamFromEmitter(
-    u.pipe(u.merge(u.pipe(scrollBy, u.mapTo(true)), u.pipe(scrollBy, u.mapTo(false), u.debounceTime(200))), u.distinctUntilChanged()),
+    u.pipe(
+      u.merge(u.pipe(scrollBy, u.mapTo(true)), u.pipe(scrollBy, u.mapTo(false), u.debounceTime(200, 'flush'))),
+      u.distinctUntilChanged()
+    ),
     false
   )
 
