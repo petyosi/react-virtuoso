@@ -212,10 +212,13 @@ export function systemToComponent<SS extends AnySystemSpec, M extends SystemProp
   const Component = React.forwardRef<CompMethods, CompProps>(function SystemComponent(propsWithChildren, ref) {
     const { children, ...props } = propsWithChildren as any
 
-    const [system] = React.useState(() => {
-      return u.tap(u.init(systemSpec), (system) => {
-        applyPropsToSystem(system, props)
-      })
+    const [[system, runTimers]] = React.useState(() => {
+      return u.tap(
+        u.holdTimers(() => u.init(systemSpec)),
+        ([system]) => {
+          applyPropsToSystem(system, props)
+        }
+      )
     })
 
     const [handlers] = React.useState(u.curry1to0(buildEventHandlers, system))
@@ -230,6 +233,14 @@ export function systemToComponent<SS extends AnySystemSpec, M extends SystemProp
         Object.values(handlers).map(u.reset)
       }
     }, [props, handlers, system])
+
+    // Not before the component mounts: a server render, or one that React discards, never unmounts to stop them.
+    useIsomorphicLayoutEffect(() => {
+      runTimers(true)
+      return () => {
+        runTimers(false)
+      }
+    }, [runTimers])
 
     useIsomorphicLayoutEffect(() => {
       applyPropsToSystem(system, props)

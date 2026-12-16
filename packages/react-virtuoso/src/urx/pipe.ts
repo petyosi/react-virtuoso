@@ -56,6 +56,79 @@ type CombineOperatorsReturnType<I, O> = (subscriber: (value: O) => void) => (val
 /** @internal */
 type O<I, OP> = Operator<I, OP>
 
+/** @internal */
+interface TimerScope {
+  running: boolean
+  timers: (() => void)[]
+}
+
+let currentScope: TimerScope | undefined
+
+/**
+ * Calls `create` and returns its result with a function that starts or stops the timers of the operators created in it.
+ * The timers are stopped at first. A stopped timer keeps the value it has to emit, and waits the full interval after the next start.
+ */
+export function holdTimers<T>(create: () => T): [T, (running: boolean) => void] {
+  const scope: TimerScope = { running: false, timers: [] }
+  let result: T
+  currentScope = scope
+  try {
+    result = create()
+  } finally {
+    currentScope = undefined
+  }
+
+  return [
+    result,
+    (running) => {
+      scope.running = running
+      for (const updateTimer of scope.timers) {
+        updateTimer()
+      }
+    },
+  ]
+}
+
+/** @internal */
+function emitLater<T>(interval: number, restart: boolean): Operator<T> {
+  const scope = currentScope
+  let currentValue: T
+  let emitPending: (() => void) | undefined
+  let timeout: ReturnType<typeof setTimeout> | undefined
+
+  const onTimeout = () => {
+    const emit = emitPending!
+    timeout = undefined
+    emitPending = undefined
+    emit()
+  }
+
+  const updateTimer = () => {
+    if (timeout !== undefined) {
+      clearTimeout(timeout)
+      timeout = undefined
+    }
+    if (emitPending !== undefined && scope?.running !== false) {
+      timeout = setTimeout(onTimeout, interval)
+    }
+  }
+
+  scope?.timers.push(updateTimer)
+
+  return (done) => {
+    const emit = () => {
+      done(currentValue)
+    }
+    return (value) => {
+      currentValue = value
+      if (restart || emitPending === undefined) {
+        emitPending = emit
+        updateTimer()
+      }
+    }
+  }
+}
+
 /**
  * Debounces flowing values at the provided interval in milliseconds.
  * [Throttle VS Debounce in SO](https://stackoverflow.com/questions/25991367/difference-between-throttling-and-debouncing-a-function).
@@ -73,19 +146,7 @@ type O<I, OP> = Operator<I, OP>
  * ```
  */
 export function debounceTime<T>(interval: number): Operator<T> {
-  let currentValue: T | undefined
-  let timeout: ReturnType<typeof setTimeout> | undefined
-
-  return (done) => (value) => {
-    currentValue = value
-    if (timeout) {
-      clearTimeout(timeout)
-    }
-
-    timeout = setTimeout(() => {
-      done(currentValue!)
-    }, interval)
-  }
+  return emitLater(interval, true)
 }
 /**
  * The default [[Comparator]] for [[distinctUntilChanged]] and [[duc]].
@@ -290,21 +351,7 @@ export function skip<T>(times: number): Operator<T> {
  * ```
  */
 export function throttleTime<T>(interval: number): Operator<T> {
-  let currentValue: null | T | undefined = null
-  let timeout: ReturnType<typeof setTimeout> | undefined
-
-  return (done) => (value) => {
-    currentValue = value
-
-    if (timeout) {
-      return
-    }
-
-    timeout = setTimeout(() => {
-      timeout = undefined
-      done(currentValue!)
-    }, interval)
-  }
+  return emitLater(interval, false)
 }
 
 /**

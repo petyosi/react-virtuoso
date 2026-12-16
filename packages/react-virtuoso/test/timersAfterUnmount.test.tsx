@@ -1,0 +1,196 @@
+import React from 'react'
+
+import { act, render } from '@testing-library/react'
+import { renderToString } from 'react-dom/server'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+
+import { TableVirtuoso, Virtuoso, VirtuosoGrid, VirtuosoGridMockContext, VirtuosoMockContext } from '../src'
+
+import type { VirtuosoHandle, VirtuosoProps } from '../src'
+
+beforeEach(() => {
+  vi.useFakeTimers()
+})
+
+afterEach(() => {
+  vi.useRealTimers()
+  vi.unstubAllGlobals()
+})
+
+function mock(children: React.ReactNode) {
+  return (
+    <VirtuosoMockContext.Provider value={{ itemHeight: 24, viewportHeight: 240 }}>
+      <VirtuosoGridMockContext.Provider value={{ itemHeight: 24, itemWidth: 240, viewportHeight: 240, viewportWidth: 240 }}>
+        {children}
+      </VirtuosoGridMockContext.Provider>
+    </VirtuosoMockContext.Provider>
+  )
+}
+
+const list = (props: VirtuosoProps<unknown, unknown> = {}) => mock(<Virtuoso totalCount={100} {...props} />)
+
+const wait = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms))
+
+function scroll(target: Element, scrollTop: number) {
+  Object.defineProperties(target, {
+    offsetHeight: { configurable: true, value: 240 },
+    scrollHeight: { configurable: true, value: 2400 },
+    scrollTop: { configurable: true, value: scrollTop, writable: true },
+  })
+  act(() => {
+    target.dispatchEvent(new Event('scroll'))
+  })
+}
+
+const scrollerOf = (container: HTMLElement) => container.querySelector('[data-virtuoso-scroller]')!
+
+describe('timers after unmount', () => {
+  it.each([
+    ['Virtuoso', <Virtuoso key="list" totalCount={100} />],
+    ['Virtuoso with alignToBottom', <Virtuoso key="align" alignToBottom totalCount={100} />],
+    ['Virtuoso with useWindowScroll', <Virtuoso key="window" totalCount={100} useWindowScroll />],
+    ['TableVirtuoso', <TableVirtuoso key="table" totalCount={100} />],
+    ['VirtuosoGrid', <VirtuosoGrid key="grid" totalCount={100} />],
+  ])('leaves none when %s unmounts right after it mounts', (_, component) => {
+    render(mock(component)).unmount()
+    expect(vi.getTimerCount()).toBe(0)
+  })
+
+  it('leaves none when the list unmounts while scrolling', async () => {
+    const { container, unmount } = render(list())
+    await wait(1000)
+    expect(vi.getTimerCount()).toBe(0)
+    scroll(scrollerOf(container), 120)
+    expect(vi.getTimerCount()).toBeGreaterThan(0)
+    unmount()
+    expect(vi.getTimerCount()).toBe(0)
+  })
+
+  it('leaves none when the list unmounts after scrollBy', async () => {
+    const ref = React.createRef<VirtuosoHandle>()
+    const { container, unmount } = render(mock(<Virtuoso ref={ref} totalCount={100} />))
+    await wait(1000)
+    scrollerOf(container).scrollBy = vi.fn()
+    act(() => {
+      ref.current!.scrollBy({ top: 24 })
+    })
+    expect(vi.getTimerCount()).toBe(1)
+    unmount()
+    expect(vi.getTimerCount()).toBe(0)
+  })
+
+  it('leaves none when the list unmounts after scrollIntoViewOnChange', async () => {
+    const scrollIntoViewOnChange = () => ({ index: 5 })
+    const { rerender, unmount } = render(list({ scrollIntoViewOnChange }))
+    await wait(1000)
+    rerender(list({ scrollIntoViewOnChange, totalCount: 101 }))
+    expect(vi.getTimerCount()).toBeGreaterThan(0)
+    unmount()
+    expect(vi.getTimerCount()).toBe(0)
+  })
+
+  it('leaves none for the render that Strict Mode discards', () => {
+    render(<React.StrictMode>{list()}</React.StrictMode>).unmount()
+    expect(vi.getTimerCount()).toBe(0)
+  })
+
+  it('starts none during server rendering', () => {
+    renderToString(<Virtuoso initialItemCount={5} totalCount={100} />)
+    renderToString(<VirtuosoGrid initialItemCount={5} totalCount={100} />)
+    expect(vi.getTimerCount()).toBe(0)
+  })
+
+  it('does not start new ones for values published after unmount', () => {
+    const ref = React.createRef<VirtuosoHandle>()
+    const { unmount } = render(mock(<Virtuoso ref={ref} totalCount={100} />))
+    const handle = ref.current!
+    unmount()
+    handle.scrollBy({ top: 24 })
+    expect(vi.getTimerCount()).toBe(0)
+  })
+})
+
+describe('timers while mounted', () => {
+  function handlers() {
+    return { atBottomStateChange: vi.fn(), atTopStateChange: vi.fn(), isScrolling: vi.fn(), startReached: vi.fn() }
+  }
+
+  it.each([
+    ['', React.Fragment],
+    [' in Strict Mode', React.StrictMode],
+  ])('deliver the values that were pending on mount%s', async (_, Wrapper) => {
+    const { atBottomStateChange, atTopStateChange, isScrolling, startReached } = handlers()
+    render(<Wrapper>{list({ atBottomStateChange, atTopStateChange, isScrolling, startReached })}</Wrapper>)
+    await wait(49)
+    expect(atTopStateChange).not.toHaveBeenCalled()
+    await wait(1)
+    expect(atTopStateChange.mock.calls).toEqual([[true]])
+    expect(atBottomStateChange.mock.calls).toEqual([[true]])
+    await wait(149)
+    expect(startReached).not.toHaveBeenCalled()
+    await wait(1)
+    expect(startReached.mock.calls).toEqual([[0]])
+  })
+
+  it('keep the deadline and use the latest callback when the list re-renders', async () => {
+    const first = vi.fn()
+    const second = vi.fn()
+    const { rerender } = render(list({ startReached: first }))
+    await wait(150)
+    rerender(list({ startReached: second }))
+    await wait(50)
+    expect(first).not.toHaveBeenCalled()
+    expect(second.mock.calls).toEqual([[0]])
+  })
+
+  it('report the end of a scroll', async () => {
+    const { isScrolling, atTopStateChange } = handlers()
+    const { container } = render(list({ atTopStateChange, isScrolling }))
+    await wait(1000)
+    isScrolling.mockClear()
+    atTopStateChange.mockClear()
+    scroll(scrollerOf(container), 120)
+    await wait(60)
+    scroll(scrollerOf(container), 240)
+    await wait(99)
+    expect(isScrolling.mock.calls).toEqual([[true]])
+    await wait(1)
+    expect(isScrolling.mock.calls).toEqual([[true], [false]])
+    expect(atTopStateChange.mock.calls).toEqual([[false]])
+  })
+
+  it('report the end of a scroll when the scroll parent changes before it', async () => {
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        disconnect = vi.fn()
+        observe = vi.fn()
+        unobserve = vi.fn()
+      }
+    )
+    const isScrolling = vi.fn()
+    const parents = [document.createElement('div'), document.createElement('div')]
+    const { rerender } = render(list({ customScrollParent: parents[0]!, isScrolling }))
+    await wait(1000)
+    scroll(parents[0]!, 120)
+    scroll(parents[0]!, 144)
+    expect(isScrolling).toHaveBeenLastCalledWith(true)
+    rerender(list({ customScrollParent: parents[1]!, isScrolling }))
+    await wait(1000)
+    expect(isScrolling).toHaveBeenLastCalledWith(false)
+  })
+
+  it('report the end of a scroll when the list is hidden and shown again before it', async () => {
+    const isScrolling = vi.fn()
+    const activity = (mode: 'hidden' | 'visible') => <React.Activity mode={mode}>{list({ isScrolling })}</React.Activity>
+    const { container, rerender } = render(activity('visible'))
+    await wait(1000)
+    scroll(scrollerOf(container), 120)
+    expect(isScrolling).toHaveBeenLastCalledWith(true)
+    rerender(activity('hidden'))
+    await wait(1000)
+    rerender(activity('visible'))
+    await wait(1000)
+    expect(isScrolling).toHaveBeenLastCalledWith(false)
+  })
+})
