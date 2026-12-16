@@ -95,7 +95,24 @@ export const listSystem = u.system(
   ]) => {
     const { listState, minOverscanItemCount, topItemsIndexes, rangeChanged, ...flags } = listStateSystemOutput
     u.connect(rangeChanged, featureGroup1.scrollSeekRangeChanged)
-    u.connect(initialItemFinalLocationReached, featureGroup1.scrollSeekInitialLocationReached)
+    u.subscribe(initialItemFinalLocationReached, (reached) => {
+      const location = u.getValue(initialTopMostItemIndex)
+      if (reached && typeof location === 'object' && location.behavior === 'smooth' && u.getValue(flags.isScrolling)) {
+        // The smooth scroll timeout can fire mid-animation. Wait for idle so the last
+        // velocity sample becomes the baseline without triggering scroll seek.
+        u.handleNext(
+          u.pipe(
+            flags.isScrolling,
+            u.filter((scrolling) => !scrolling)
+          ),
+          () => {
+            u.publish(featureGroup1.scrollSeekInitialLocationReached, true)
+          }
+        )
+      } else {
+        u.publish(featureGroup1.scrollSeekInitialLocationReached, reached)
+      }
+    })
     u.connect(
       u.pipe(
         u.combineLatest(featureGroup1.windowViewportRect, domIO.headerHeight, domIO.fixedHeaderHeight),
