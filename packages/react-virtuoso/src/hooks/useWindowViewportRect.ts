@@ -75,13 +75,15 @@ export default function useWindowViewportRectRef(
     if (customScrollParent) {
       customScrollParent.addEventListener('scroll', scrollAndResizeEventHandler)
       const theWindow = ownerWindow(customScrollParent)
+      let frame = 0
       const observer = new theWindow.ResizeObserver(() => {
-        theWindow.requestAnimationFrame(scrollAndResizeEventHandler)
+        frame = theWindow.requestAnimationFrame(scrollAndResizeEventHandler)
       })
       observer.observe(customScrollParent)
       return () => {
         customScrollParent.removeEventListener('scroll', scrollAndResizeEventHandler)
         observer.disconnect()
+        theWindow.cancelAnimationFrame(frame)
       }
     }
 

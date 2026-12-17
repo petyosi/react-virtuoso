@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { TableVirtuoso, Virtuoso, VirtuosoGrid, VirtuosoGridMockContext, VirtuosoMockContext } from '../src'
 import useScrollTop from '../src/hooks/useScrollTop'
+import useSize from '../src/hooks/useSize'
 
 import type { VirtuosoHandle, VirtuosoProps } from '../src'
 
@@ -47,6 +48,46 @@ function scrollable() {
   const element = document.createElement('div')
   Object.defineProperties(element, { offsetHeight: { value: 240 }, scrollHeight: { value: 2400 } })
   element.scrollTo = vi.fn()
+  return element
+}
+
+function stubResizeObserver() {
+  const observed = new Map<Element, ResizeObserverCallback>()
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      callback: ResizeObserverCallback
+      elements = new Set<Element>()
+      constructor(callback: ResizeObserverCallback) {
+        this.callback = callback
+      }
+      disconnect() {
+        this.elements.forEach((element) => {
+          this.unobserve(element)
+        })
+      }
+      observe(element: Element) {
+        this.elements.add(element)
+        observed.set(element, this.callback)
+      }
+      unobserve(element: Element) {
+        this.elements.delete(element)
+        observed.delete(element)
+      }
+    }
+  )
+  return () => {
+    act(() => {
+      observed.forEach((callback, target) => {
+        callback([{ target } as unknown as ResizeObserverEntry], {} as ResizeObserver)
+      })
+    })
+  }
+}
+
+function visible() {
+  const element = document.createElement('div')
+  Object.defineProperty(element, 'offsetParent', { value: document.body })
   return element
 }
 
@@ -138,6 +179,22 @@ describe('timers after unmount', () => {
     expect(vi.getTimerCount()).toBe(0)
   })
 
+  it.each([
+    ['Virtuoso', <Virtuoso key="list" totalCount={100} />],
+    ['Virtuoso with customScrollParent', <Virtuoso customScrollParent={scrollable()} key="parent" totalCount={100} />],
+    ['TableVirtuoso', <TableVirtuoso key="table" totalCount={100} />],
+    ['VirtuosoGrid', <VirtuosoGrid key="grid" totalCount={100} />],
+  ])('leaves none when %s unmounts before the frame that measures it', async (_, component) => {
+    const resize = stubResizeObserver()
+    const { unmount } = render(mock(component))
+    await wait(1000)
+    expect(vi.getTimerCount()).toBe(0)
+    resize()
+    expect(vi.getTimerCount()).toBeGreaterThan(0)
+    unmount()
+    expect(vi.getTimerCount()).toBe(0)
+  })
+
   it('leaves none for the render that Strict Mode discards', () => {
     render(<React.StrictMode>{list()}</React.StrictMode>).unmount()
     expect(vi.getTimerCount()).toBe(0)
@@ -209,14 +266,7 @@ describe('timers while mounted', () => {
   })
 
   it('report the end of a scroll when the scroll parent changes before it', async () => {
-    vi.stubGlobal(
-      'ResizeObserver',
-      class {
-        disconnect = vi.fn()
-        observe = vi.fn()
-        unobserve = vi.fn()
-      }
-    )
+    stubResizeObserver()
     const isScrolling = vi.fn()
     const parents = [document.createElement('div'), document.createElement('div')]
     const { rerender } = render(list({ customScrollParent: parents[0]!, isScrolling }))
@@ -241,6 +291,43 @@ describe('timers while mounted', () => {
     isScrolling.mockClear()
     rerender(activity('visible'))
     expect(isScrolling.mock.calls).toEqual([[false]])
+  })
+
+  it('measure a resized element in the next frame when every render attaches its ref again', async () => {
+    const resize = stubResizeObserver()
+    const callback = vi.fn()
+    const element = visible()
+    const { result, rerender } = renderHook(() => useSize(callback, true, false))
+    result.current(element)
+    resize()
+    result.current(null)
+    rerender()
+    result.current(element)
+    await wait(16)
+    expect(callback.mock.calls).toEqual([[element]])
+  })
+
+  it('measure a resized element after an effect replay that does not attach its ref again', async () => {
+    const resize = stubResizeObserver()
+    const callback = vi.fn()
+    const element = visible()
+    let attached = false
+    renderHook(
+      () => {
+        const ref = useSize(callback, true, false)
+        React.useLayoutEffect(() => {
+          if (!attached) {
+            attached = true
+            ref(element)
+            resize()
+          }
+        })
+      },
+      { reactStrictMode: true }
+    )
+    await wait(16)
+    expect(callback.mock.calls).toEqual([[element]])
+    expect(vi.getTimerCount()).toBe(0)
   })
 
   it('finish a smooth scroll that was interrupted by hiding the list', async () => {
