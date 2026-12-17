@@ -91,14 +91,20 @@ export const followOutputSystem = u.system(
       }
     )
 
+    let cancelTrap = u.noop
+    const trapTimer = u.createTimer(100, () => {
+      cancelTrap()
+    })
+
     function trapNextSizeIncrease(followOutput: boolean) {
-      const cancel = u.handleNext(atBottomState, (state) => {
+      cancelTrap()
+      cancelTrap = u.handleNext(atBottomState, (state) => {
         if (followOutput && !state.atBottom && state.notAtBottomBecause === 'SIZE_INCREASED' && pendingScrollHandle === null) {
           u.getValue(log)('scrolling to bottom due to increased size', {}, LogLevel.DEBUG)
           scrollToBottom('auto')
         }
       })
-      setTimeout(cancel, 100)
+      trapTimer.start()
     }
 
     u.subscribe(
@@ -158,11 +164,13 @@ export const followOutputSystem = u.system(
       u.pipe(
         u.combineLatest(u.pipe(tcOrDataChange, u.skip(1)), didMount),
         u.withLatestFrom(u.duc(scrollIntoViewOnChange), scrolledToInitialItem, scrollingInProgress, context),
+        u.filter(([, onChange]) => onChange !== null),
         u.map(([[totalCount, didMount], scrollIntoViewOnChange, scrolledToInitialItem, scrollingInProgress, context]) => {
           return didMount && scrolledToInitialItem && scrollIntoViewOnChange?.({ context, totalCount, scrollingInProgress })
         }),
-        u.filter((viewLocation) => Boolean(viewLocation)),
-        u.throttleTime(0)
+        // A newer change can cancel a pending request, including one held while the list was hidden.
+        u.throttleTime(0),
+        u.filter((viewLocation) => Boolean(viewLocation))
       ),
       (viewLocation) => {
         if (pendingScrollHandle !== null) {

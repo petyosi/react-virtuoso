@@ -56,8 +56,116 @@ type CombineOperatorsReturnType<I, O> = (subscriber: (value: O) => void) => (val
 /** @internal */
 type O<I, OP> = Operator<I, OP>
 
+/** @internal */
+interface TimerScope {
+  running: boolean
+  timers: (() => void)[]
+}
+
+let currentScope: TimerScope | undefined
+
+/**
+ * Calls `create` and returns its result with a function that starts or stops the timers of the operators created in it.
+ * The first start always waits the full interval. Interrupted timers restart by default.
+ */
+export function holdTimers<T>(create: () => T): [T, (running: boolean) => void] {
+  const scope: TimerScope = { running: false, timers: [] }
+  let result: T
+  currentScope = scope
+  try {
+    result = create()
+  } finally {
+    currentScope = undefined
+  }
+
+  return [
+    result,
+    (running) => {
+      scope.running = running
+      for (const updateTimer of scope.timers) {
+        updateTimer()
+      }
+    },
+  ]
+}
+
+/**
+ * Returns functions that start and cancel a timer. Starting it again restarts the interval.
+ * Create it while the system initializes, so that it stops with the component like the timers of the operators.
+ */
+export function createTimer(interval: number, callback: () => void, onResume: 'flush' | 'restart' = 'restart') {
+  const scope = currentScope
+  let pending = false
+  let timeout: ReturnType<typeof setTimeout> | undefined
+
+  const onTimeout = () => {
+    timeout = undefined
+    pending = false
+    callback()
+  }
+
+  const updateTimer = () => {
+    if (timeout !== undefined) {
+      clearTimeout(timeout)
+      timeout = undefined
+    }
+    if (pending && scope?.running !== false) {
+      timeout = setTimeout(onTimeout, interval)
+    }
+  }
+
+  if (scope && onResume === 'flush') {
+    let interrupted = false
+    scope.timers.push(() => {
+      if (scope.running && interrupted) {
+        interrupted = false
+        onTimeout()
+      } else {
+        interrupted = timeout !== undefined
+        updateTimer()
+      }
+    })
+  } else {
+    scope?.timers.push(updateTimer)
+  }
+
+  return {
+    cancel: () => {
+      pending = false
+      updateTimer()
+    },
+    isPending: () => pending,
+    start: () => {
+      pending = true
+      updateTimer()
+    },
+  }
+}
+
+/** @internal */
+function emitLater<T>(interval: number, restart: boolean, onResume?: 'flush' | 'restart'): Operator<T> {
+  let currentValue: T
+  let emit: (value: T) => void
+  const timer = createTimer(
+    interval,
+    () => {
+      emit(currentValue)
+    },
+    onResume
+  )
+
+  return (done) => (value) => {
+    currentValue = value
+    if (restart || !timer.isPending()) {
+      emit = done
+      timer.start()
+    }
+  }
+}
+
 /**
  * Debounces flowing values at the provided interval in milliseconds.
+ * With `flush`, a timer interrupted by cleanup emits synchronously when the component resumes.
  * [Throttle VS Debounce in SO](https://stackoverflow.com/questions/25991367/difference-between-throttling-and-debouncing-a-function).
  *
  * ```ts
@@ -72,20 +180,8 @@ type O<I, OP> = Operator<I, OP>
  *  })
  * ```
  */
-export function debounceTime<T>(interval: number): Operator<T> {
-  let currentValue: T | undefined
-  let timeout: ReturnType<typeof setTimeout> | undefined
-
-  return (done) => (value) => {
-    currentValue = value
-    if (timeout) {
-      clearTimeout(timeout)
-    }
-
-    timeout = setTimeout(() => {
-      done(currentValue!)
-    }, interval)
-  }
+export function debounceTime<T>(interval: number, onResume: 'flush' | 'restart' = 'restart'): Operator<T> {
+  return emitLater(interval, true, onResume)
 }
 /**
  * The default [[Comparator]] for [[distinctUntilChanged]] and [[duc]].
@@ -290,21 +386,7 @@ export function skip<T>(times: number): Operator<T> {
  * ```
  */
 export function throttleTime<T>(interval: number): Operator<T> {
-  let currentValue: null | T | undefined = null
-  let timeout: ReturnType<typeof setTimeout> | undefined
-
-  return (done) => (value) => {
-    currentValue = value
-
-    if (timeout) {
-      return
-    }
-
-    timeout = setTimeout(() => {
-      timeout = undefined
-      done(currentValue!)
-    }, interval)
-  }
+  return emitLater(interval, false)
 }
 
 /**

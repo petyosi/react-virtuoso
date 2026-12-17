@@ -212,13 +212,24 @@ export function systemToComponent<SS extends AnySystemSpec, M extends SystemProp
   const Component = React.forwardRef<CompMethods, CompProps>(function SystemComponent(propsWithChildren, ref) {
     const { children, ...props } = propsWithChildren as any
 
-    const [system] = React.useState(() => {
-      return u.tap(u.init(systemSpec), (system) => {
-        applyPropsToSystem(system, props)
-      })
+    const [[system, runTimers]] = React.useState(() => {
+      return u.tap(
+        u.holdTimers(() => u.init(systemSpec)),
+        ([system]) => {
+          applyPropsToSystem(system, props)
+        }
+      )
     })
 
     const [handlers] = React.useState(u.curry1to0(buildEventHandlers, system))
+
+    // Settle interrupted scrolls before handlers read the state or new props disable scroll seek.
+    useIsomorphicLayoutEffect(() => {
+      runTimers(true)
+      return () => {
+        runTimers(false)
+      }
+    }, [runTimers])
 
     useIsomorphicLayoutEffect(() => {
       for (const eventName of eventNames) {
