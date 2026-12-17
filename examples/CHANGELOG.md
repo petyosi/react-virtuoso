@@ -1,5 +1,12 @@
 # @virtuoso.dev/examples
 
+## 0.0.43
+
+### Patch Changes
+
+- Updated dependencies [[`5025a61`](https://github.com/petyosi/react-virtuoso/commit/5025a61001fef351e12697f56c18205ee7e88f66), [`9d824d3`](https://github.com/petyosi/react-virtuoso/commit/9d824d3503d1cae6709155071f23790d095de4d2)]:
+  - react-virtuoso@4.18.27
+
 ## 0.0.42
 
 ### Patch Changes
