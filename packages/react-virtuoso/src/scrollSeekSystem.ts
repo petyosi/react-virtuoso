@@ -8,12 +8,14 @@ export const scrollSeekSystem = u.system(
     const isSeeking = u.statefulStream(false)
     const rangeChanged = u.stream<ListRange>()
     const scrollSeekConfiguration = u.statefulStream<false | ScrollSeekConfiguration | undefined>(false)
+    // false while the list scrolls to its initial location, which is not a fast scroll
+    const initialLocationReached = u.statefulStream(true)
 
     u.connect(
       u.pipe(
         scrollVelocity,
-        u.withLatestFrom(scrollSeekConfiguration, isSeeking, rangeChanged),
-        u.filter(([_, config]) => config !== false && config !== undefined),
+        u.withLatestFrom(scrollSeekConfiguration, isSeeking, rangeChanged, initialLocationReached),
+        u.filter(([_, config, , , initialLocationReached]) => config !== false && config !== undefined && initialLocationReached),
         u.map(([speed, config, isSeeking, range]) => {
           const { enter, exit } = config as ScrollSeekConfiguration
           if (isSeeking) {
@@ -41,7 +43,13 @@ export const scrollSeekSystem = u.system(
       }
     )
 
-    return { isSeeking, scrollSeekConfiguration, scrollSeekRangeChanged: rangeChanged, scrollVelocity }
+    return {
+      isSeeking,
+      scrollSeekConfiguration,
+      scrollSeekInitialLocationReached: initialLocationReached,
+      scrollSeekRangeChanged: rangeChanged,
+      scrollVelocity,
+    }
   },
   u.tup(stateFlagsSystem),
   { singleton: true }

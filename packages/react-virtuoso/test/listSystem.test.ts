@@ -308,6 +308,118 @@ describe('list engine', () => {
     })
   })
 
+  describe('scroll seek with an initial location', () => {
+    const INITIAL_INDEX = 300
+    const SIZE = 30
+
+    function setup(behavior: 'auto' | 'smooth' = 'auto') {
+      const system = init(listSystem)
+      const {
+        initialTopMostItemIndex,
+        isSeeking,
+        propsReady,
+        scrollerWindow,
+        scrollSeekConfiguration,
+        scrollTop,
+        sizeRanges,
+        totalCount,
+        viewportHeight,
+      } = system
+
+      const enter = vi.fn((velocity: number) => Math.abs(velocity) > 200)
+      publish(scrollSeekConfiguration, {
+        enter,
+        exit: (velocity: number) => Math.abs(velocity) < 30,
+      })
+      publish(initialTopMostItemIndex, behavior === 'smooth' ? { behavior, index: INITIAL_INDEX } : INITIAL_INDEX)
+      publish(scrollTop, 0)
+      publish(viewportHeight, 200)
+      publish(totalCount, 1000)
+      publish(propsReady, true)
+      publish(scrollerWindow, null)
+      publish(sizeRanges, [{ endIndex: INITIAL_INDEX, size: SIZE, startIndex: INITIAL_INDEX }])
+
+      const sub = vi.fn()
+      subscribe(isSeeking, sub)
+
+      let position = INITIAL_INDEX * SIZE
+      function scroll(step: number) {
+        for (let frame = 0; frame < 10; frame++) {
+          position += step
+          publish(scrollTop, position)
+          vi.advanceTimersByTime(16)
+        }
+      }
+
+      return { ...system, enter, scroll, sub }
+    }
+
+    it('does not enter while the list scrolls to the initial location', async () => {
+      useFrameClock()
+      const { scrollTo, scrollTop, sub } = setup()
+      // the browser reports the new position with the next frame
+      subscribe(scrollTo, ({ top }) => {
+        requestAnimationFrame(() => {
+          publish(scrollTop, top!)
+        })
+      })
+
+      await vi.advanceTimersByTimeAsync(1000)
+      expect(sub).not.toHaveBeenCalledWith(true)
+    })
+
+    it('ignores the last velocity sample of a smooth initial scroll', () => {
+      useFrameClock()
+      const { enter, scrollTop, smoothScrollTargetReached } = setup('smooth')
+      vi.advanceTimersByTime(80)
+      publish(scrollTop, 8500)
+      vi.advanceTimersByTime(50)
+      publish(scrollTop, 8800)
+      vi.advanceTimersByTime(50)
+      publish(scrollTop, 9000)
+      publish(smoothScrollTargetReached, true)
+      vi.advanceTimersByTime(200)
+
+      expect(enter).not.toHaveBeenCalled()
+    })
+
+    it('waits for a smooth initial scroll to stop after the scroller timeout', () => {
+      useFrameClock()
+      const { enter, scroll, scrollTo, scrollTop, smoothScrollTargetReached, sub } = setup('smooth')
+      subscribe(scrollTo, () => {
+        // useScrollTop reports success after one second even if the browser is still scrolling.
+        setTimeout(() => publish(smoothScrollTargetReached, true), 1000)
+      })
+      vi.advanceTimersByTime(80)
+      for (let frame = 1; frame <= 45; frame++) {
+        vi.advanceTimersByTime(25)
+        publish(scrollTop, frame * 200)
+      }
+      vi.advanceTimersByTime(200)
+      expect(enter).not.toHaveBeenCalled()
+
+      scroll(5)
+      expect(sub).not.toHaveBeenCalledWith(true)
+      scroll(100)
+      expect(sub).toHaveBeenCalledWith(true)
+    })
+
+    it('measures the next scroll from the initial location', async () => {
+      useFrameClock()
+      const { scroll, scrollTop, sub } = setup()
+      await vi.advanceTimersByTimeAsync(100)
+      publish(scrollTop, INITIAL_INDEX * SIZE)
+      await vi.advanceTimersByTimeAsync(1000)
+
+      scroll(5)
+      await vi.advanceTimersByTimeAsync(1000)
+      expect(sub).not.toHaveBeenCalledWith(true)
+
+      scroll(100)
+      expect(sub).toHaveBeenCalledWith(true)
+    })
+  })
+
   describe('scroll to index', () => {
     let sub: any
     let sti: any

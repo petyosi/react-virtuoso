@@ -240,10 +240,11 @@ export const stateFlagsSystem = u.system(([{ footerHeight, headerHeight, scrollB
     u.pipe(
       scrollTop,
       u.throttleTime(100),
+      // keep the positions sampled while not scrolling as well, so that a scroll is measured from where it started
+      u.scan(([_, prev], next) => [prev, next] as [number, number], [0, 0] as [number, number]),
       u.withLatestFrom(isScrolling),
       u.filter(([_, isScrolling]) => isScrolling),
-      u.scan(([_, prev], [next]) => [prev, next] as [number, number], [0, 0] as [number, number]),
-      u.map(([prev, next]) => next - prev)
+      u.map(([[prev, next]]) => next - prev)
     ),
     scrollVelocity
   )
