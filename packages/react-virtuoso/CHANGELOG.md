@@ -1,5 +1,13 @@
 # react-virtuoso
 
+## 4.18.27
+
+### Patch Changes
+
+- [#1621](https://github.com/petyosi/react-virtuoso/pull/1621) [`5025a61`](https://github.com/petyosi/react-virtuoso/commit/5025a61001fef351e12697f56c18205ee7e88f66) Thanks [@erictheswift](https://github.com/erictheswift)! - Stop the timers of a list, table or grid when it unmounts. Server renders, and renders that React discards in Strict Mode, no longer start them. A smooth `scrollToIndex` that starts within 150 ms of another one now reaches its item.
+
+- [#1622](https://github.com/petyosi/react-virtuoso/pull/1622) [`9d824d3`](https://github.com/petyosi/react-virtuoso/commit/9d824d3503d1cae6709155071f23790d095de4d2) Thanks [@DimitrieVatra](https://github.com/DimitrieVatra)! - Keep a list from entering scroll seek mode while it scrolls to its `initialTopMostItemIndex`. The scroll velocity is now measured from the last position of the list, so the first scroll after the initial location is not measured from the top of the list.
+
 ## 4.18.26
 
 ### Patch Changes
