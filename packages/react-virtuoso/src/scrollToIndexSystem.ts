@@ -46,8 +46,16 @@ export const scrollToIndexSystem = u.system(
     const topListHeight = u.statefulStream(0)
 
     let unsubscribeNextListRefresh: any = null
-    let cleartTimeoutRef: null | ReturnType<typeof setTimeout> = null
     let unsubscribeListRefresh: any = null
+    let retry: (listChanged: boolean) => void
+
+    // the list has this long to measure the items at the target and move it
+    const watchTimer = u.createTimer(150, () => {
+      retry(false)
+    })
+    // if the scroll jump is too small, the list won't get rerendered.
+    // clean this listener
+    const cleanupTimer = u.createTimer(1200, cleanup)
 
     function cleanup() {
       if (unsubscribeNextListRefresh !== null) {
@@ -60,10 +68,8 @@ export const scrollToIndexSystem = u.system(
         unsubscribeListRefresh = null
       }
 
-      if (cleartTimeoutRef) {
-        clearTimeout(cleartTimeoutRef)
-        cleartTimeoutRef = null
-      }
+      watchTimer.cancel()
+      cleanupTimer.cancel()
       u.publish(scrollingInProgress, false)
     }
 
@@ -101,7 +107,7 @@ export const scrollToIndexSystem = u.system(
               top += offset
             }
 
-            const retry = (listChanged: boolean) => {
+            retry = (listChanged: boolean) => {
               cleanup()
               if (listChanged) {
                 log('retrying to scroll to', { location }, LogLevel.DEBUG)
@@ -124,14 +130,17 @@ export const scrollToIndexSystem = u.system(
                 retry(listChanged)
               })
             } else {
-              unsubscribeNextListRefresh = u.handleNext(u.pipe(listRefresh, watchChangesFor(150)), retry)
+              unsubscribeNextListRefresh = u.handleNext(
+                u.pipe(
+                  listRefresh,
+                  u.filter((changed) => changed)
+                ),
+                retry
+              )
+              watchTimer.start()
             }
 
-            // if the scroll jump is too small, the list won't get rerendered.
-            // clean this listener
-            cleartTimeoutRef = setTimeout(() => {
-              cleanup()
-            }, 1200)
+            cleanupTimer.start()
 
             u.publish(scrollingInProgress, true)
             log('scrolling from index to', { behavior, index, top }, LogLevel.DEBUG)
@@ -151,17 +160,3 @@ export const scrollToIndexSystem = u.system(
   u.tup(sizeSystem, domIOSystem, loggerSystem),
   { singleton: true }
 )
-
-function watchChangesFor(limit: number): u.Operator<boolean> {
-  return (done) => {
-    const timeoutRef = setTimeout(() => {
-      done(false)
-    }, limit)
-    return (value) => {
-      if (value) {
-        done(true)
-        clearTimeout(timeoutRef)
-      }
-    }
-  }
-}

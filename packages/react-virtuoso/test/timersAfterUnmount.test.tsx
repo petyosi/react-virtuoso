@@ -1,10 +1,11 @@
 import React from 'react'
 
-import { act, render } from '@testing-library/react'
+import { act, render, renderHook } from '@testing-library/react'
 import { renderToString } from 'react-dom/server'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { TableVirtuoso, Virtuoso, VirtuosoGrid, VirtuosoGridMockContext, VirtuosoMockContext } from '../src'
+import useScrollTop from '../src/hooks/useScrollTop'
 
 import type { VirtuosoHandle, VirtuosoProps } from '../src'
 
@@ -40,6 +41,13 @@ function scroll(target: Element, scrollTop: number) {
   act(() => {
     target.dispatchEvent(new Event('scroll'))
   })
+}
+
+function scrollable() {
+  const element = document.createElement('div')
+  Object.defineProperties(element, { offsetHeight: { value: 240 }, scrollHeight: { value: 2400 } })
+  element.scrollTo = vi.fn()
+  return element
 }
 
 const scrollerOf = (container: HTMLElement) => container.querySelector('[data-virtuoso-scroller]')!
@@ -86,6 +94,47 @@ describe('timers after unmount', () => {
     rerender(list({ scrollIntoViewOnChange, totalCount: 101 }))
     expect(vi.getTimerCount()).toBeGreaterThan(0)
     unmount()
+    expect(vi.getTimerCount()).toBe(0)
+  })
+
+  it('leaves none when the list unmounts after scrollToIndex', async () => {
+    const ref = React.createRef<VirtuosoHandle>()
+    const { unmount } = render(mock(<Virtuoso ref={ref} totalCount={100} />))
+    await wait(1000)
+    act(() => {
+      ref.current!.scrollToIndex(50)
+    })
+    expect(vi.getTimerCount()).toBeGreaterThan(0)
+    unmount()
+    expect(vi.getTimerCount()).toBe(0)
+  })
+
+  it('leaves none when the scroller unmounts during a smooth scroll', () => {
+    const { result, unmount } = renderHook(() => useScrollTop(vi.fn(), vi.fn(), undefined, undefined, scrollable()))
+    result.current.scrollerRef.current = scrollable()
+    result.current.scrollToCallback({ behavior: 'smooth', top: 240 })
+    expect(vi.getTimerCount()).toBe(1)
+    unmount()
+    expect(vi.getTimerCount()).toBe(0)
+  })
+
+  it('leaves none when the list unmounts after autoscrollToBottom', async () => {
+    const ref = React.createRef<VirtuosoHandle>()
+    const { unmount } = render(mock(<Virtuoso followOutput ref={ref} totalCount={100} />))
+    await wait(1000)
+    act(() => {
+      ref.current!.autoscrollToBottom()
+    })
+    expect(vi.getTimerCount()).toBeGreaterThan(0)
+    unmount()
+    expect(vi.getTimerCount()).toBe(0)
+  })
+
+  it('does not start the timers of an initial scroll that was waiting for its frames on unmount', async () => {
+    const { unmount } = render(list({ initialTopMostItemIndex: 50 }))
+    await wait(20)
+    unmount()
+    await wait(100)
     expect(vi.getTimerCount()).toBe(0)
   })
 
@@ -192,6 +241,34 @@ describe('timers while mounted', () => {
     isScrolling.mockClear()
     rerender(activity('visible'))
     expect(isScrolling.mock.calls).toEqual([[false]])
+  })
+
+  it('finish a smooth scroll that was interrupted by hiding the list', async () => {
+    const targetReached = vi.fn()
+    const target = scrollable()
+    let scrollToCallback: (location: ScrollToOptions) => void
+    function Scroller() {
+      const scroll = useScrollTop(vi.fn(), targetReached, undefined)
+      scrollToCallback = scroll.scrollToCallback
+      React.useLayoutEffect(() => {
+        scroll.scrollerRef.current = target
+      })
+      return null
+    }
+    const activity = (mode: 'hidden' | 'visible') => (
+      <React.Activity mode={mode}>
+        <Scroller />
+      </React.Activity>
+    )
+    const { rerender } = render(activity('visible'))
+    scrollToCallback!({ behavior: 'smooth', top: 240 })
+    await wait(500)
+    rerender(activity('hidden'))
+    await wait(2000)
+    expect(targetReached).not.toHaveBeenCalled()
+    rerender(activity('visible'))
+    await wait(1000)
+    expect(targetReached.mock.calls).toEqual([[true]])
   })
 
   it.each([true, false])('shows rows immediately after hiding during scroll seek (enabled on reveal: %s)', async (enabled) => {

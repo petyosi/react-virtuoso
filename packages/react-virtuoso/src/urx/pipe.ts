@@ -89,18 +89,19 @@ export function holdTimers<T>(create: () => T): [T, (running: boolean) => void] 
   ]
 }
 
-/** @internal */
-function emitLater<T>(interval: number, restart: boolean, onResume: 'flush' | 'restart' = 'restart'): Operator<T> {
+/**
+ * Returns functions that start and cancel a timer. Starting it again restarts the interval.
+ * Create it while the system initializes, so that it stops with the component like the timers of the operators.
+ */
+export function createTimer(interval: number, callback: () => void, onResume: 'flush' | 'restart' = 'restart') {
   const scope = currentScope
-  let currentValue: T
-  let emitPending: (() => void) | undefined
+  let pending = false
   let timeout: ReturnType<typeof setTimeout> | undefined
 
   const onTimeout = () => {
-    const emit = emitPending!
     timeout = undefined
-    emitPending = undefined
-    emit()
+    pending = false
+    callback()
   }
 
   const updateTimer = () => {
@@ -108,7 +109,7 @@ function emitLater<T>(interval: number, restart: boolean, onResume: 'flush' | 'r
       clearTimeout(timeout)
       timeout = undefined
     }
-    if (emitPending !== undefined && scope?.running !== false) {
+    if (pending && scope?.running !== false) {
       timeout = setTimeout(onTimeout, interval)
     }
   }
@@ -128,16 +129,36 @@ function emitLater<T>(interval: number, restart: boolean, onResume: 'flush' | 'r
     scope?.timers.push(updateTimer)
   }
 
-  return (done) => {
-    const emit = () => {
-      done(currentValue)
-    }
-    return (value) => {
-      currentValue = value
-      if (restart || emitPending === undefined) {
-        emitPending = emit
-        updateTimer()
-      }
+  return {
+    cancel: () => {
+      pending = false
+      updateTimer()
+    },
+    isPending: () => pending,
+    start: () => {
+      pending = true
+      updateTimer()
+    },
+  }
+}
+
+/** @internal */
+function emitLater<T>(interval: number, restart: boolean, onResume?: 'flush' | 'restart'): Operator<T> {
+  let currentValue: T
+  let emit: (value: T) => void
+  const timer = createTimer(
+    interval,
+    () => {
+      emit(currentValue)
+    },
+    onResume
+  )
+
+  return (done) => (value) => {
+    currentValue = value
+    if (restart || !timer.isPending()) {
+      emit = done
+      timer.start()
     }
   }
 }

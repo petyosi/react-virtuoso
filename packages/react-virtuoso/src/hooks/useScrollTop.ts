@@ -104,6 +104,32 @@ export default function useScrollTop(
     }
   }, [scrollerRef, handler, scrollerElement, scrollerRefCallback, customScrollParent, resolveScrollTarget])
 
+  const waitForTarget = React.useCallback(() => {
+    if (timeoutRef.current) {
+      clearTimeout(timeoutRef.current)
+    }
+
+    timeoutRef.current = setTimeout(() => {
+      timeoutRef.current = null
+      scrollTopTarget.current = null
+      smoothScrollTargetReached(true)
+    }, 1000)
+  }, [smoothScrollTargetReached])
+
+  useIsomorphicLayoutEffect(() => {
+    // Strict Mode and Activity bring the same list back, with the scroll it was waiting for.
+    if (scrollTopTarget.current !== null) {
+      waitForTarget()
+    }
+
+    return () => {
+      if (timeoutRef.current) {
+        clearTimeout(timeoutRef.current)
+        timeoutRef.current = null
+      }
+    }
+  }, [waitForTarget])
+
   function scrollToCallback(location: ScrollToOptions) {
     const scrollerElement = scrollerRef.current
     if (
@@ -161,15 +187,7 @@ export default function useScrollTop(
 
     if (isSmooth) {
       scrollTopTarget.current = top
-      if (timeoutRef.current) {
-        clearTimeout(timeoutRef.current)
-      }
-
-      timeoutRef.current = setTimeout(() => {
-        timeoutRef.current = null
-        scrollTopTarget.current = null
-        smoothScrollTargetReached(true)
-      }, 1000)
+      waitForTarget()
     } else {
       scrollTopTarget.current = null
     }
