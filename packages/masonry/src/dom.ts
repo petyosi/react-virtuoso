@@ -12,11 +12,13 @@ export const listOffset$ = Cell(0)
 
 export const useWindowScroll$ = Cell(false)
 
+export const customScrollParent$ = Cell<HTMLElement | null>(null)
+
 export const visibleListHeight$ = DerivedCell(0, () => {
   return pipe(
-    combine(viewportHeight$, useWindowScroll$, listOffset$),
-    map(([viewportHeight, useWindowScroll, listOffset]) => {
-      const result = useWindowScroll ? viewportHeight - Math.max(listOffset, 0) : viewportHeight
+    combine(viewportHeight$, useWindowScroll$, customScrollParent$, listOffset$),
+    map(([viewportHeight, useWindowScroll, customScrollParent, listOffset]) => {
+      const result = useWindowScroll || customScrollParent !== null ? viewportHeight - Math.max(listOffset, 0) : viewportHeight
       return result
     })
   )
