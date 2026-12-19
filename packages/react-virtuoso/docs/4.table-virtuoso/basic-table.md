@@ -104,3 +104,50 @@ export default function App() {
   )
 }
 ```
+
+## Showing an empty table message
+
+`components.EmptyPlaceholder` replaces the `tbody` inside the table. A plain message there is invalid markup, and wrapping it in a data cell adds a row when there are no results.
+
+To keep the column headers and leave the table body empty, render the message immediately after the native `table` in `components.Table`. Use `aria-describedby` on that table to reference the message only while it is present. If your table already has a description, append the message ID to the existing IDs instead of replacing them.
+
+This example uses React 18's `useId` so each table has its own message ID.
+
+```tsx live
+import { useId, useState } from 'react'
+import { TableVirtuoso, type TableComponents } from 'react-virtuoso'
+
+const components: TableComponents<string, boolean> = {
+  Table: function ResultsTable({ context: isEmpty, ...props }) {
+    const messageId = useId()
+    return (
+      <>
+        <table {...props} aria-label="Users" aria-describedby={isEmpty ? messageId : undefined} />
+        {isEmpty && <p id={messageId}>No users found.</p>}
+      </>
+    )
+  },
+}
+
+export default function App() {
+  const [users, setUsers] = useState<string[]>([])
+  const isEmpty = users.length === 0
+  return (
+    <>
+      <button onClick={() => setUsers(isEmpty ? ['Ada', 'Kim'] : [])}>{isEmpty ? 'Show users' : 'Clear users'}</button>
+      <TableVirtuoso
+        style={{ height: 160 }}
+        data={users}
+        context={isEmpty}
+        components={components}
+        fixedHeaderContent={() => (
+          <tr>
+            <th scope="col">Name</th>
+          </tr>
+        )}
+        itemContent={(_, name) => <td>{name}</td>}
+      />
+    </>
+  )
+}
+```
