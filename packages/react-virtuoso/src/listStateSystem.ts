@@ -335,7 +335,7 @@ export const listStateSystem = u.system(
                 }
 
                 if (rangeStartIndex < minStartIndex) {
-                  offset += (minStartIndex - rangeStartIndex) * size
+                  offset += (minStartIndex - rangeStartIndex) * (size + gap)
                   rangeStartIndex = minStartIndex
                 }
 
