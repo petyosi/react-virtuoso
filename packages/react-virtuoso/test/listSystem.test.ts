@@ -1109,6 +1109,61 @@ describe('list engine', () => {
     })
   })
 
+  describe('gap below top items', () => {
+    const SIZE = 50
+    const GAP = 10
+
+    function setup(scrollTopValue: number) {
+      const { didMount, gap, groupCounts, listState, propsReady, scrollTop, sizeRanges, viewportHeight } = init(listSystem)
+      publish(viewportHeight, 200)
+      publish(groupCounts, [10, 10])
+      publish(gap, GAP)
+      // the probe measures a group header and an item
+      publish(sizeRanges, [
+        { endIndex: 0, size: SIZE, startIndex: 0 },
+        { endIndex: 1, size: SIZE, startIndex: 1 },
+      ])
+      // the group header and its items have the same size, so measuring them merges the first group into one range
+      publish(sizeRanges, [{ endIndex: 5, size: SIZE, startIndex: 0 }])
+      publish(propsReady, true)
+      publish(didMount, true)
+      publish(scrollTop, scrollTopValue)
+      return getValue(listState)
+    }
+
+    it('keeps the gap between the sticky group header and the first item', () => {
+      for (const scrollTopValue of [0, 10, 40, 55]) {
+        const { items, topItems } = setup(scrollTopValue)
+        expect(topItems.map((item) => item.originalIndex)).toEqual([0])
+        expect(items.map((item) => [item.originalIndex, item.offset]).slice(0, 3)).toEqual([
+          [1, SIZE + GAP],
+          [2, 2 * (SIZE + GAP)],
+          [3, 3 * (SIZE + GAP)],
+        ])
+      }
+    })
+
+    it('keeps the gap between the top items and the first item', () => {
+      for (const scrollTopValue of [0, 10, 40, 55]) {
+        const { didMount, gap, listState, propsReady, scrollTop, sizeRanges, topItemCount, totalCount, viewportHeight } = init(listSystem)
+        publish(viewportHeight, 200)
+        publish(totalCount, 100)
+        publish(topItemCount, 2)
+        publish(gap, GAP)
+        publish(sizeRanges, [{ endIndex: 5, size: SIZE, startIndex: 0 }])
+        publish(propsReady, true)
+        publish(didMount, true)
+        publish(scrollTop, scrollTopValue)
+        const { items, topItems } = getValue(listState)
+        expect(topItems.map((item) => item.originalIndex)).toEqual([0, 1])
+        expect(items.map((item) => [item.originalIndex, item.offset]).slice(0, 2)).toEqual([
+          [2, 2 * (SIZE + GAP)],
+          [3, 3 * (SIZE + GAP)],
+        ])
+      }
+    })
+  })
+
   describe('total height changed', () => {
     it('includes the header and the total list height', () => {
       const {
