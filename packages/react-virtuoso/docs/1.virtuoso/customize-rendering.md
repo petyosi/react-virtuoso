@@ -86,3 +86,37 @@ const Scroller: Components['Scroller'] = React.forwardRef(({ style, children }, 
   )
 })
 ```
+
+## Keep a loading placeholder at the row's current height
+
+When a refresh replaces a tall row with a shorter skeleton, the rows below it move up. A custom `Item` can pass Virtuoso's current size to the skeleton as a CSS variable. Before a row is measured, `data-known-size` can be an estimate or zero; the example falls back to 24 pixels when no usable size is available.
+
+```tsx
+import { Virtuoso, type Components } from 'react-virtuoso'
+
+type Row = { loading: boolean; text: string }
+
+const components: Components<Row> = {
+  Item: ({ context: _context, item, ...props }) => {
+    if (!item.loading) return <div {...props} />
+    const size = props['data-known-size']
+    const style = { ...props.style, '--skeleton-height': Number.isFinite(size) && size > 0 ? `${size}px` : '24px' }
+    return <div {...props} style={style} />
+  },
+}
+
+function Results({ rows }: { rows: Row[] }) {
+  return (
+    <Virtuoso
+      style={{ height: 400 }}
+      components={components}
+      data={rows}
+      itemContent={(_, row) =>
+        row.loading ? <div aria-hidden="true" style={{ height: 'var(--skeleton-height)', background: '#eee' }} /> : row.text
+      }
+    />
+  )
+}
+```
+
+Only the skeleton sets a height. When the refreshed text appears, Virtuoso measures its natural height, whether it grew or shrank.
