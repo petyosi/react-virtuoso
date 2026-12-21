@@ -107,6 +107,7 @@ const STICKY_ITEM_STYLE = { position: positionStickyCssValue(), zIndex: 2, overf
 
 const Items = /*#__PURE__*/ React.memo(function VirtuosoItems({ showTopList = false }: { showTopList?: boolean }) {
   const listState = useEmitterValue('listState')
+  const activeGroupIndex = useEmitterValue('activeGroupIndex')
   const computeItemKey = useEmitterValue('computeItemKey')
   const firstItemIndex = useEmitterValue('firstItemIndex')
   const context = useEmitterValue('context')
@@ -157,6 +158,7 @@ const Items = /*#__PURE__*/ React.memo(function VirtuosoItems({ showTopList = fa
           style={{
             ...STICKY_ITEM_STYLE,
             top: fixedHeaderHeight,
+            visibility: index < activeGroupIndex ? 'hidden' : undefined,
           }}
         >
           {groupContent(item.index, context)}
