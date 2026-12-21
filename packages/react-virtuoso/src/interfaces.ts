@@ -700,8 +700,11 @@ export interface StateSnapshot {
  * Passed to the TableComponents.TableBody custom component
  * @group TableVirtuoso
  */
-export type TableBodyProps = Pick<React.ComponentProps<'tbody'>, 'children' | 'className' | 'style'> &
-  React.RefAttributes<HTMLTableSectionElement> & {
+export type TableBodyProps<El extends HTMLDivElement | HTMLTableSectionElement = HTMLTableSectionElement> = Pick<
+  React.ComponentProps<'tbody'>,
+  'children' | 'className' | 'style'
+> &
+  React.RefAttributes<El> & {
     'data-testid': string
   }
 
@@ -723,7 +726,11 @@ export type TableBodyProps = Pick<React.ComponentProps<'tbody'>, 'children' | 'c
  * @see {@link TableVirtuosoProps.components} for usage in TableVirtuoso
  * @group TableVirtuoso
  */
-export interface TableComponents<Data = unknown, Context = unknown> {
+export interface TableComponents<
+  Data = unknown,
+  Context = unknown,
+  TableBodyEl extends HTMLDivElement | HTMLTableSectionElement = HTMLTableSectionElement,
+> {
   /**
    * Set to render a custom UI when the list is empty.
    */
@@ -754,7 +761,7 @@ export interface TableComponents<Data = unknown, Context = unknown> {
   /**
    * Set to customize the items wrapper. Default is `tbody`.
    */
-  TableBody?: React.ComponentType<TableBodyProps & ContextProp<Context>>
+  TableBody?: React.ComponentType<TableBodyProps<TableBodyEl> & ContextProp<Context>>
 
   /**
    * Set to customize the group item wrapping element. Use only if you would like to render list from elements different than a `tr`.

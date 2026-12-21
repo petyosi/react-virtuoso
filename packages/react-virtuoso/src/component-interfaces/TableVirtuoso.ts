@@ -122,7 +122,7 @@ export interface TableVirtuosoProps<Data, Context> extends Omit<VirtuosoProps<Da
   /**
    * Use the `components` property for advanced customization of the elements rendered by the table.
    */
-  components?: TableComponents<Data, Context>
+  components?: TableComponents<Data, Context, any>
 
   /**
    * If specified, the component will use the function to generate the `key` property for each list item.
