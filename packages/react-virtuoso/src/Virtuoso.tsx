@@ -71,6 +71,16 @@ const GROUP_STYLE = { overflowAnchor: 'none', position: positionStickyCssValue()
 const ITEM_STYLE = { overflowAnchor: 'none' } as const
 const HORIZONTAL_ITEM_STYLE = { ...ITEM_STYLE, display: 'inline-block', height: '100%' } as const
 
+// The known size of an item that is not measured may be smaller than its actual size, so the item can overlap the visible ones.
+// Unlike `visibility: hidden` and `display: none`, `opacity: 0` does not blur a focused element.
+const KEPT_ITEM_STYLE = { opacity: 0, pointerEvents: 'none', position: 'absolute' } as const
+
+function keptItemStyle(offset: number, horizontalDirection: boolean): React.CSSProperties {
+  return horizontalDirection
+    ? { ...HORIZONTAL_ITEM_STYLE, ...KEPT_ITEM_STYLE, insetInlineStart: offset, top: 0 }
+    : { ...ITEM_STYLE, ...KEPT_ITEM_STYLE, left: 0, right: 0, top: offset }
+}
+
 const Items = /*#__PURE__*/ React.memo(function VirtuosoItems({ showTopList = false }: { showTopList?: boolean }) {
   const listState = useEmitterValue('listState')
 
@@ -125,6 +135,7 @@ const Items = /*#__PURE__*/ React.memo(function VirtuosoItems({ showTopList = fa
   const GroupComponent = useEmitterValue('GroupComponent')!
   const computeItemKey = useEmitterValue('computeItemKey')
   const isSeeking = useEmitterValue('isSeeking')
+  const keptIndices = useEmitterValue('keptIndices')
   const hasGroups = useEmitterValue('groupIndices').length > 0
   const alignToBottom = useEmitterValue('alignToBottom')
   const initialItemFinalLocationReached = useEmitterValue('initialItemFinalLocationReached')
@@ -148,10 +159,19 @@ const Items = /*#__PURE__*/ React.memo(function VirtuosoItems({ showTopList = fa
               paddingTop: listState.offsetTop,
             }),
         ...(initialItemFinalLocationReached ? {} : { visibility: 'hidden' }),
+        // the offsets of the kept items are relative to the list
+        ...(listState.keptItems.length > 0 ? { position: 'relative' } : {}),
       }
 
   if (!showTopList && listState.totalCount === 0 && EmptyPlaceholder !== null && EmptyPlaceholder !== undefined) {
     return <EmptyPlaceholder {...contextPropIfNotDomElement(EmptyPlaceholder, context)} />
+  }
+
+  const keptItems = new Set(showTopList ? [] : listState.keptItems)
+  let items = showTopList ? listState.topItems : listState.items
+  if (keptItems.size > 0) {
+    // Ordered by index, so that React does not move the DOM node of an item that leaves or enters the range. Moving it blurs its input.
+    items = [...items, ...keptItems].sort((a, b) => a.index - b.index)
   }
 
   return (
@@ -161,11 +181,12 @@ const Items = /*#__PURE__*/ React.memo(function VirtuosoItems({ showTopList = fa
       ref={callbackRef}
       style={containerStyle}
     >
-      {(showTopList ? listState.topItems : listState.items).map((item) => {
+      {items.map((item) => {
         const index = item.originalIndex!
+        const isKept = keptItems.has(item)
         const key = computeItemKey(index + listState.firstItemIndex, item.data, context)
 
-        if (isSeeking) {
+        if (isSeeking && (hasGroups || !keptIndices.includes(item.index))) {
           return (
             <ScrollSeekPlaceholder
               {...contextPropIfNotDomElement(ScrollSeekPlaceholder, context)}
@@ -200,9 +221,10 @@ const Items = /*#__PURE__*/ React.memo(function VirtuosoItems({ showTopList = fa
             data-index={index}
             data-item-group-index={item.groupIndex}
             data-item-index={item.index}
+            data-kept-mounted={isKept ? true : undefined}
             data-known-size={item.size}
             key={key}
-            style={horizontalDirection ? HORIZONTAL_ITEM_STYLE : ITEM_STYLE}
+            style={isKept ? keptItemStyle(item.offset, horizontalDirection) : horizontalDirection ? HORIZONTAL_ITEM_STYLE : ITEM_STYLE}
           >
             {hasGroups
               ? (itemContent as GroupItemContent<any, any>)(item.index, item.groupIndex!, item.data, context)
@@ -550,6 +572,7 @@ export const {
       overscan: 'overscan',
       increaseViewportBy: 'increaseViewportBy',
       minOverscanItemCount: 'minOverscanItemCount',
+      keepMountedIndices: 'keepMountedIndices',
       totalCount: 'totalCount',
       groupCounts: 'groupCounts',
       topItemCount: 'topItemCount',

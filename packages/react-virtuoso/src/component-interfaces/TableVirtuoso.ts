@@ -91,7 +91,10 @@ export interface GroupedTableVirtuosoHandle extends BaseTableVirtuosoHandle {
  * @see {@link TableComponents} for customizing table elements
  * @group TableVirtuoso
  */
-export interface TableVirtuosoProps<Data, Context> extends Omit<VirtuosoProps<Data, Context>, 'components' | 'headerFooterTag'> {
+export interface TableVirtuosoProps<Data, Context> extends Omit<
+  VirtuosoProps<Data, Context>,
+  'components' | 'headerFooterTag' | 'keepMountedIndices'
+> {
   /**
    * Setting `alignToBottom` to `true` aligns the items to the bottom of the list if the list is shorter than the viewport.
    * Use `followOutput` property to keep the list aligned when new items are appended.

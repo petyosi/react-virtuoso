@@ -451,6 +451,8 @@ export type ItemProps<Data> = Pick<React.ComponentProps<'div'>, 'children' | 'st
   'data-index': number
   'data-item-group-index'?: number | undefined
   'data-item-index': number
+  /** Set on the `keepMountedIndices` items while they are outside of the rendered range. Pass it to the DOM element. */
+  'data-kept-mounted'?: true | undefined
   'data-known-size': number
   item: Data
 }

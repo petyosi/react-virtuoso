@@ -6,7 +6,7 @@ import { propsReadySystem } from './propsReadySystem'
 import { recalcSystem } from './recalcSystem'
 import { scrollToIndexSystem } from './scrollToIndexSystem'
 import { BOTTOM, TOP, sizeRangeSystem } from './sizeRangeSystem'
-import { hasGroups, originalIndexFromItemIndex, rangesWithinOffsets, sizeSystem } from './sizeSystem'
+import { hasGroups, offsetOf, originalIndexFromItemIndex, rangesWithinOffsets, sizeSystem } from './sizeSystem'
 import { stateFlagsSystem } from './stateFlagsSystem'
 import * as u from './urx'
 
@@ -20,6 +20,11 @@ export interface ListState {
   bottom: number
   firstItemIndex: number
   items: ListItems
+  /**
+   * The `keepMountedIndices` items outside of `items`. They are separate, because the first and the last of `items`
+   * determine the list spacing, the rendered range, and the start / end reached events.
+   */
+  keptItems: ListItems
   offsetBottom: number
   offsetTop: number
   top: number
@@ -55,6 +60,7 @@ const EMPTY_LIST_STATE: ListState = {
   bottom: 0,
   firstItemIndex: 0,
   items: [] as ListItems,
+  keptItems: [] as ListItems,
   offsetBottom: 0,
   offsetTop: 0,
   top: 0,
@@ -90,6 +96,7 @@ function buildListState(
     bottom,
     firstItemIndex,
     items: transposeItems(items, sizes, firstItemIndex),
+    keptItems: [],
     offsetBottom,
     offsetTop,
     top,
@@ -183,6 +190,46 @@ function transposeItems(items: Item<any>[], sizes: SizeState, firstItemIndex: nu
   return transposedItems
 }
 
+function normalizeIndices(indices: readonly number[] | undefined): readonly number[] {
+  return [...new Set(indices)].filter((index) => Number.isInteger(index)).sort((a, b) => a - b)
+}
+
+function indicesComparator(prev: readonly number[] | undefined, next: readonly number[]) {
+  return prev !== undefined && prev.length === next.length && prev.every((index, i) => index === next[i])
+}
+
+export function buildKeptItems(
+  keptIndices: readonly number[],
+  items: ListItems,
+  minStartIndex: number,
+  totalCount: number,
+  gap: number,
+  sizes: SizeState,
+  firstItemIndex: number,
+  data: Data
+): ListItems {
+  // before the first measurement there is no offset to put the items at
+  if (keptIndices.length === 0 || hasGroups(sizes) || empty(sizes.sizeTree)) {
+    return []
+  }
+
+  const renderedIndices = new Set(items.map((item) => item.index))
+  const keptItems: ListItems = []
+  for (const index of keptIndices) {
+    const originalIndex = index - firstItemIndex
+    if (originalIndex >= minStartIndex && originalIndex < totalCount && !renderedIndices.has(index)) {
+      keptItems.push({
+        data: data?.[originalIndex],
+        index,
+        offset: offsetOf(originalIndex, sizes.offsetTree, gap),
+        originalIndex,
+        size: findMaxKeyValue(sizes.sizeTree, originalIndex)[1]!,
+      })
+    }
+  }
+  return keptItems
+}
+
 function getMinOverscanItemCount(value: MinOverscanItemCount | undefined, end: typeof TOP | typeof BOTTOM) {
   if (value === undefined) {
     return 0
@@ -214,6 +261,12 @@ export const listStateSystem = u.system(
     )
     const itemsRendered = u.stream<ListItems>()
     const minOverscanItemCount = u.statefulStream<MinOverscanItemCount>(0)
+    const keepMountedIndices = u.statefulStream<readonly number[] | undefined>([])
+    // the prop is usually an inline array, so a new reference with the same indices should not cause a re-render
+    const keptIndices = u.statefulStreamFromEmitter(
+      u.pipe(keepMountedIndices, u.map(normalizeIndices), u.distinctUntilChanged(indicesComparator)),
+      [] as readonly number[]
+    )
 
     u.connect(groupedListSystem.topItemsIndexes, topItemsIndexes)
 
@@ -232,7 +285,8 @@ export const listStateSystem = u.system(
           u.duc(gap),
           u.duc(minOverscanItemCount),
           data,
-          u.duc(initialItemCount)
+          u.duc(initialItemCount),
+          keptIndices
         ),
         u.filter(([mount, recalcInProgress, , totalCount, , , , , , , , data]) => {
           // When data length changes, it is synced to totalCount, both of which trigger a recalc separately.
@@ -255,6 +309,7 @@ export const listStateSystem = u.system(
             minOverscanItemCountValue,
             data,
             initialItemCountValue,
+            keptIndicesValue,
           ]) => {
             const sizesValue = sizes
             const { offsetTree, sizeTree } = sizesValue
@@ -263,12 +318,22 @@ export const listStateSystem = u.system(
               return { ...EMPTY_LIST_STATE, totalCount }
             }
 
+            const minStartIndex = topItemsIndexes.length > 0 ? topItemsIndexes[topItemsIndexes.length - 1]! + 1 : 0
+
+            const withKeptItems = (state: ListState): ListState => ({
+              ...state,
+              firstItemIndex,
+              keptItems: buildKeptItems(keptIndicesValue, state.items, minStartIndex, totalCount, gap, sizesValue, firstItemIndex, data),
+            })
+
             // no container measruements yet
             if (startOffset === 0 && endOffset === 0) {
               if (initialItemCountValue === 0) {
-                return { ...EMPTY_LIST_STATE, totalCount }
+                return withKeptItems({ ...EMPTY_LIST_STATE, totalCount })
               }
-              return buildListStateFromItemCount(initialItemCountValue, initialTopMostItemIndex, sizes, firstItemIndex, gap, data)
+              return withKeptItems(
+                buildListStateFromItemCount(initialItemCountValue, initialTopMostItemIndex, sizes, firstItemIndex, gap, data)
+              )
             }
 
             if (empty(sizeTree)) {
@@ -309,10 +374,8 @@ export const listStateSystem = u.system(
             // This is a condition to be evaluated after the probe check cycle, do not merge
             // with the totalCount check above
             if (!scrolledToInitialItem) {
-              return buildListState([], topItems, totalCount, gap, sizesValue, firstItemIndex)
+              return withKeptItems(buildListState([], topItems, totalCount, gap, sizesValue, firstItemIndex))
             }
-
-            const minStartIndex = topItemsIndexes.length > 0 ? topItemsIndexes[topItemsIndexes.length - 1]! + 1 : 0
 
             const offsetPointRanges = rangesWithinOffsets(offsetTree, startOffset, endOffset, minStartIndex)
             if (offsetPointRanges.length === 0) {
@@ -387,7 +450,7 @@ export const listStateSystem = u.system(
               }
             }
 
-            return buildListState(items, topItems, totalCount, gap, sizesValue, firstItemIndex)
+            return withKeptItems(buildListState(items, topItems, totalCount, gap, sizesValue, firstItemIndex))
           }
         ),
         //@ts-expect-error filter needs to be fixed
@@ -495,6 +558,8 @@ export const listStateSystem = u.system(
       endReached,
       initialItemCount,
       itemsRendered,
+      keepMountedIndices,
+      keptIndices,
       listState,
       minOverscanItemCount,
       rangeChanged,

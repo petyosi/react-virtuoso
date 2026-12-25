@@ -2,7 +2,14 @@ import * as React from 'react'
 
 import { Virtuoso, VirtuosoGrid } from '../src'
 
-import type { Components, GridComponents } from '../src'
+import type {
+  Components,
+  GridComponents,
+  GroupedTableVirtuosoProps,
+  GroupedVirtuosoProps,
+  TableVirtuosoProps,
+  VirtuosoGridProps,
+} from '../src'
 
 interface Row {
   id: number
@@ -59,5 +66,16 @@ export const ulListRefStaysChecked: React.Ref<HTMLDivElement> extends UlListRef 
 export const typedUlListUsage = <Virtuoso data={[{ id: 1 }]} components={{ List: UlList }} />
 
 export const typedGridUlListUsage = <VirtuosoGrid data={[{ id: 1 }]} components={{ List: GridUlList }} />
+
+export const keepMountedIndicesUsage = <Virtuoso keepMountedIndices={[1]} totalCount={10} />
+
+type OtherComponentsPropName =
+  | keyof GroupedTableVirtuosoProps<Row, unknown>
+  | keyof GroupedVirtuosoProps<Row, unknown>
+  | keyof TableVirtuosoProps<Row, unknown>
+  | keyof VirtuosoGridProps<Row>
+
+// Only the flat `Virtuoso` supports `keepMountedIndices`. This resolves to `never` if another component starts to accept it.
+export const keepMountedIndicesStaysFlatOnly: 'keepMountedIndices' extends OtherComponentsPropName ? never : true = true
 
 export { DivList, GridUlList, LiItem, UlList }

@@ -106,6 +106,11 @@ function getChangedChildSizes(children: HTMLCollection, itemSize: SizeFunction, 
       continue
     }
 
+    // Kept items are out of the flow, so their size does not affect the layout. Reporting it would shift the visible items.
+    if (child.dataset.keptMounted !== undefined) {
+      continue
+    }
+
     const index = parseInt(child.dataset.index, 10)
     const knownSize = parseFloat(child.dataset.knownSize!)
     const size = itemSize(child, field)

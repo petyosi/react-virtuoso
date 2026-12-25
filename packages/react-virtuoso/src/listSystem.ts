@@ -93,7 +93,8 @@ export const listSystem = u.system(
     { groupCounts },
     featureGroup1,
   ]) => {
-    const { listState, minOverscanItemCount, topItemsIndexes, rangeChanged, ...flags } = listStateSystemOutput
+    const { keepMountedIndices, keptIndices, listState, minOverscanItemCount, topItemsIndexes, rangeChanged, ...flags } =
+      listStateSystemOutput
     u.connect(rangeChanged, featureGroup1.scrollSeekRangeChanged)
     u.subscribe(initialItemFinalLocationReached, (reached) => {
       const location = u.getValue(initialTopMostItemIndex)
@@ -144,6 +145,8 @@ export const listSystem = u.system(
 
       groupIndices,
       itemSize,
+      keepMountedIndices,
+      keptIndices,
       listState,
       minOverscanItemCount,
       scrollToIndex,

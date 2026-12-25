@@ -69,7 +69,10 @@ export interface GroupedVirtuosoHandle {
  * @see {@link GroupedVirtuosoHandle} for imperative methods
  * @group GroupedVirtuoso
  */
-export interface GroupedVirtuosoProps<Data, Context> extends Omit<VirtuosoProps<Data, Context>, 'itemContent' | 'totalCount'> {
+export interface GroupedVirtuosoProps<Data, Context> extends Omit<
+  VirtuosoProps<Data, Context>,
+  'itemContent' | 'keepMountedIndices' | 'totalCount'
+> {
   /**
    * Use when implementing inverse infinite scrolling, decrease the value this property
    * in combination with a change in `groupCounts` to prepend groups items to the top of the list.
@@ -369,6 +372,46 @@ export interface VirtuosoProps<Data, Context> extends ListRootProps {
    * Called with the new set of items each time the list items are rendered due to scrolling.
    */
   itemsRendered?: (items: ListItem<Data>[]) => void
+
+  /**
+   * Keeps the items with the given indices mounted when they scroll out of the viewport, so that they retain
+   * their DOM node, focus, input value, and component state. Use it for an item with a focused input, for example.
+   *
+   * The indices are the ones that `itemContent` receives, so they start from `firstItemIndex` if it is set, and remain
+   * valid when items are prepended. Indices that are out of bounds are ignored. The listed items are also mounted if they have
+   * not been in the viewport yet. Pass an empty array to release the items.
+   *
+   * While out of the viewport, the items are transparent and absolutely positioned at their place in the list, so they don't
+   * affect the position of the visible items. They are not measured until they scroll back, and are not reported in
+   * `rangeChanged` and `itemsRendered`. They also render their actual content instead of a scroll seek placeholder.
+   *
+   * Custom `Item` and `List` components should pass the `style` and `data-*` props they receive to their DOM elements.
+   * If you use `computeItemKey`, the key of an item should not change.
+   *
+   * Supported only in `Virtuoso`. `GroupedVirtuoso`, `TableVirtuoso`, `GroupedTableVirtuoso`, and `VirtuosoGrid` do not support it.
+   *
+   * @example
+   * ```tsx
+   * const [focusedIndex, setFocusedIndex] = useState<number | null>(null)
+   *
+   * <Virtuoso
+   *   totalCount={1000}
+   *   keepMountedIndices={focusedIndex === null ? [] : [focusedIndex]}
+   *   itemContent={(index) => (
+   *     <input
+   *       onFocus={() => setFocusedIndex(index)}
+   *       onBlur={(event) => {
+   *         // the input is still the active element if the blur comes from switching to another window
+   *         if (document.activeElement !== event.currentTarget) {
+   *           setFocusedIndex(null)
+   *         }
+   *       }}
+   *     />
+   *   )}
+   * />
+   * ```
+   */
+  keepMountedIndices?: readonly number[] | undefined
 
   /**
    * set to LogLevel.DEBUG to enable various diagnostics in the console, the most useful being the item measurement reports.
