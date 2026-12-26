@@ -1,5 +1,11 @@
 # react-virtuoso
 
+## 4.18.28
+
+### Patch Changes
+
+- [#1625](https://github.com/petyosi/react-virtuoso/pull/1625) [`e8dedb9`](https://github.com/petyosi/react-virtuoso/commit/e8dedb9b05fc2bc597bc399efec20a17baace2d5) Thanks [@inj-src](https://github.com/inj-src)! - Keep the list `gap` above the first item below the top items when the items have the same size. With `topItemCount`, that item used to slide under the last top item, and in `GroupedVirtuoso` the first item touched the sticky group header until the list scrolled a little.
+
 ## 4.18.27
 
 ### Patch Changes
