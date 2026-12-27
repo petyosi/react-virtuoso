@@ -1,6 +1,7 @@
 import React from 'react'
 
 import { getCSSZoom, scaleForZoom } from '../utils/correctItemSize'
+import { isRtl } from '../utils/horizontalScroll'
 import { ownerWindow } from '../utils/ownerWindow'
 import useIsomorphicLayoutEffect from './useIsomorphicLayoutEffect'
 import { useSizeWithElRef } from './useSize'
@@ -10,16 +11,16 @@ import type { WindowViewportInfo } from '../interfaces'
 export default function useWindowViewportRectRef(
   callback: (info: WindowViewportInfo) => void,
   customScrollParent: HTMLElement | undefined,
-  skipAnimationFrame: boolean
+  skipAnimationFrame: boolean,
+  horizontalDirection = false
 ) {
   const viewportInfo = React.useRef<null | WindowViewportInfo>(null)
-  // Resize observers queue measurements for the next frame. A frame queued before the parent changed
-  // still holds an old calculateInfo, so it must read the parent from here, not from its closure.
-  const customScrollParentRef = React.useRef(customScrollParent)
+  // A queued resize may still hold the callback from before a parent or axis change.
+  const layout = React.useRef({ customScrollParent, horizontalDirection })
 
   useIsomorphicLayoutEffect(() => {
-    customScrollParentRef.current = customScrollParent
-  }, [customScrollParent])
+    layout.current = { customScrollParent, horizontalDirection }
+  }, [customScrollParent, horizontalDirection])
 
   const calculateInfo = React.useCallback(
     (element: HTMLElement | null) => {
@@ -30,39 +31,42 @@ export default function useWindowViewportRectRef(
       // offsetTop in the scroll container's pixels.
       const rect = element.getBoundingClientRect()
       const listZoom = getCSSZoom(element)
-      let offsetTop: number, scrollerZoom: number, visibleHeight: number
-      const customScrollParent = customScrollParentRef.current
+      const { customScrollParent, horizontalDirection } = layout.current
+      const theWindow = customScrollParent ? ownerWindow(customScrollParent) : element.ownerDocument.defaultView
+      if (!theWindow) {
+        return
+      }
+      const parentRect = customScrollParent?.getBoundingClientRect()
+      const scrollerZoom = getCSSZoom(customScrollParent)
 
-      if (customScrollParent) {
-        const customScrollParentRect = customScrollParent.getBoundingClientRect()
-        const deltaTop = rect.top - customScrollParentRect.top
-        scrollerZoom = getCSSZoom(customScrollParent)
-
-        visibleHeight = scaleForZoom(customScrollParentRect.height - Math.max(0, deltaTop), 1 / listZoom)
-        offsetTop = scaleForZoom(deltaTop, 1 / scrollerZoom) + customScrollParent.scrollTop
+      // The list system uses height and top for both axes. Measure from the
+      // inline start in horizontal mode, including a right-origin RTL scroller.
+      let delta: number, scroll: number, viewportSize: number
+      if (horizontalDirection) {
+        const rtl = isRtl(customScrollParent ?? theWindow)
+        delta = rtl ? (parentRect?.right ?? theWindow.innerWidth) - rect.right : rect.left - (parentRect?.left ?? 0)
+        const left = customScrollParent?.scrollLeft ?? theWindow.scrollX
+        scroll = rtl ? -left : left
+        viewportSize = parentRect?.width ?? theWindow.innerWidth
       } else {
-        const theElementWindow = element.ownerDocument.defaultView
-        if (!theElementWindow) {
-          return
-        }
-        scrollerZoom = 1
-        visibleHeight = scaleForZoom(theElementWindow.innerHeight - Math.max(0, rect.top), 1 / listZoom)
-        offsetTop = rect.top + theElementWindow.scrollY
+        delta = rect.top - (parentRect?.top ?? 0)
+        scroll = customScrollParent?.scrollTop ?? theWindow.scrollY
+        viewportSize = parentRect?.height ?? theWindow.innerHeight
       }
 
       viewportInfo.current = {
-        listHeight: scaleForZoom(rect.height, 1 / listZoom),
-        offsetTop,
-        visibleHeight,
+        listHeight: scaleForZoom(horizontalDirection ? rect.width : rect.height, 1 / listZoom),
+        offsetTop: scaleForZoom(delta, 1 / scrollerZoom) + scroll,
+        visibleHeight: scaleForZoom(viewportSize - Math.max(0, delta), 1 / listZoom),
         visibleWidth: scaleForZoom(rect.width, 1 / listZoom),
         zoomRatio: scrollerZoom / listZoom,
       }
 
       callback(viewportInfo.current)
     },
-    // A new identity on parent change makes useSize observe the list again, which measures the new parent.
+    // A new identity on parent or axis change makes useSize measure again.
     // oxlint-disable-next-line exhaustive-deps
-    [callback, customScrollParent]
+    [callback, customScrollParent, horizontalDirection]
   )
 
   const { callbackRef, ref } = useSizeWithElRef(calculateInfo, true, skipAnimationFrame)

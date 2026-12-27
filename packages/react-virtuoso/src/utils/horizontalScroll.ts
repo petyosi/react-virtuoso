@@ -1,10 +1,12 @@
+import { ownerWindow } from './ownerWindow'
+
 function scrollerElement(scroller: HTMLElement | Window) {
   return 'self' in scroller ? scroller.document.documentElement : scroller
 }
 
-function isRtl(scroller: HTMLElement | Window) {
+export function isRtl(scroller: HTMLElement | Window) {
   const element = scrollerElement(scroller)
-  return element.ownerDocument.defaultView!.getComputedStyle(element).direction === 'rtl'
+  return ownerWindow(element).getComputedStyle(element).direction === 'rtl'
 }
 
 export function getLogicalScrollLeft(scroller: HTMLElement | Window, scrollLeft: number) {
