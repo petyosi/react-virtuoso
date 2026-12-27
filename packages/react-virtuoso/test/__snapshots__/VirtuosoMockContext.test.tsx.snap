@@ -211,7 +211,7 @@ exports[`VirtuosoMockContext > List > offsets the window viewport by the sticky 
     style="position: relative; height: 800px;"
   >
     <div
-      style="position: -webkit-sticky; top: 0px; width: 100%; z-index: 1; margin-top: 0px;"
+      style="position: -webkit-sticky; top: 0px; width: 100%; z-index: 1;"
     >
       <div
         data-testid="virtuoso-top-item-list"
@@ -236,7 +236,7 @@ exports[`VirtuosoMockContext > List > offsets the window viewport by the sticky 
     </div>
     <div
       data-viewport-type="window"
-      style="height: 100%; position: relative; top: -200px; width: 100%;"
+      style="height: 100%; position: relative; top: 0px; width: 100%; margin-top: -200px; display: flow-root;"
     >
       <div
         data-testid="virtuoso-item-list"

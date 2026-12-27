@@ -239,7 +239,14 @@ export const viewportStyle: (alignToBottom: boolean) => React.CSSProperties = (a
 export const windowViewportStyle = (alignToBottom: boolean, useWindowScroll: boolean, topOffset = 0): React.CSSProperties => ({
   ...viewportStyle(alignToBottom),
   position: useWindowScroll ? 'relative' : 'absolute',
-  top: useWindowScroll ? -topOffset : 0,
+  top: 0,
+  ...(useWindowScroll && topOffset > 0
+    ? {
+        marginTop: -topOffset,
+        // Keeps the margin of the list inside. Two negative margins that collapse would not add up.
+        ...(alignToBottom ? undefined : { display: 'flow-root' }),
+      }
+    : undefined),
 })
 
 const topItemListStyle: React.CSSProperties = {
@@ -276,11 +283,20 @@ const Header: React.FC = /*#__PURE__*/ React.memo(function VirtuosoHeader() {
     useEmitterValue('skipAnimationFrameInResizeObserver')
   )
   const context = useEmitterValue('context')
-  return Header !== null && Header !== undefined ? (
+  const hasHeader = Header !== null && Header !== undefined
+  // An empty div stays when the header goes, so that its height is measured as 0.
+  const [keepWrapper, setKeepWrapper] = React.useState(hasHeader)
+  if (hasHeader && !keepWrapper) {
+    setKeepWrapper(true)
+  }
+  if (!hasHeader) {
+    return keepWrapper ? <div ref={ref} /> : null
+  }
+  return (
     <HeaderFooterTag ref={ref}>
       <Header {...contextPropIfNotDomElement(Header, context)} />
     </HeaderFooterTag>
-  ) : null
+  )
 })
 
 const Footer: React.FC = /*#__PURE__*/ React.memo(function VirtuosoFooter() {
@@ -476,6 +492,9 @@ const WindowViewport: React.FC<React.PropsWithChildren> = ({ children }) => {
   const customScrollParent = useEmitterValue('customScrollParent')
   const useWindowScroll = useEmitterValue('useWindowScroll')
   const topListHeight = useEmitterValue('topListHeight')
+  const showTopList = useEmitterValue('topItemsIndexes').length > 0
+  const headerHeight = useEmitterValue('headerHeight')
+  const topOffset = showTopList ? headerHeight + topListHeight : 0
   const viewportRef = useWindowViewportRectRef(
     windowViewportRect,
     customScrollParent,
@@ -491,7 +510,7 @@ const WindowViewport: React.FC<React.PropsWithChildren> = ({ children }) => {
   }, [ctx, windowViewportRect, fixedItemHeight])
 
   return (
-    <div data-viewport-type="window" ref={viewportRef} style={windowViewportStyle(alignToBottom, useWindowScroll, topListHeight)}>
+    <div data-viewport-type="window" ref={viewportRef} style={windowViewportStyle(alignToBottom, useWindowScroll, topOffset)}>
       {children}
     </div>
   )
@@ -500,12 +519,19 @@ const WindowViewport: React.FC<React.PropsWithChildren> = ({ children }) => {
 const TopItemListContainer: React.FC<React.PropsWithChildren> = ({ children }) => {
   const TopItemList = useEmitterValue('TopItemListComponent') ?? 'div'
   const headerHeight = useEmitterValue('headerHeight')
-  const style = { ...topItemListStyle, marginTop: `${headerHeight}px` }
+  const customScrollParent = useEmitterValue('customScrollParent')
+  const useWindowScroll = useEmitterValue('useWindowScroll')
   const context = useEmitterValue('context')
+  // The scroller does not scroll here, so a margin would collapse with the one of the scroller and move the whole list.
+  const scrollsOutside = Boolean(customScrollParent) || useWindowScroll
+  const style = scrollsOutside ? topItemListStyle : { ...topItemListStyle, marginTop: `${headerHeight}px` }
   return (
-    <TopItemList style={style} {...contextPropIfNotDomElement(TopItemList, context)}>
-      {children}
-    </TopItemList>
+    <>
+      {scrollsOutside && headerHeight > 0 && <div style={{ flexShrink: 0, height: headerHeight }} />}
+      <TopItemList style={style} {...contextPropIfNotDomElement(TopItemList, context)}>
+        {children}
+      </TopItemList>
+    </>
   )
 }
 
