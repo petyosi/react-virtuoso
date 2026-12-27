@@ -15,7 +15,8 @@ export default function useChangedListContentsSizes(
   gap: ((gap: number) => void) | undefined,
   customScrollParent: HTMLElement | undefined,
   horizontalDirection: boolean,
-  skipAnimationFrame: boolean
+  skipAnimationFrame: boolean,
+  itemsMeasured: (measured: true) => void
 ) {
   const memoedCallback = React.useCallback(
     (el: HTMLElement) => {
@@ -83,8 +84,10 @@ export default function useChangedListContentsSizes(
       if (ranges !== null) {
         callback(ranges)
       }
+
+      itemsMeasured(true)
     },
-    [callback, itemSize, log, gap, customScrollParent, scrollContainerStateCallback, horizontalDirection]
+    [callback, itemSize, log, gap, customScrollParent, scrollContainerStateCallback, horizontalDirection, itemsMeasured]
   )
 
   return useSizeWithElRef(memoedCallback, enabled, skipAnimationFrame)

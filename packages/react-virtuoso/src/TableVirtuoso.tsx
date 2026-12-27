@@ -207,7 +207,8 @@ const TableBody = /*#__PURE__*/ React.memo(function TableVirtuosoBody() {
     undefined,
     customScrollParent,
     false,
-    useEmitterValue('skipAnimationFrameInResizeObserver')
+    useEmitterValue('skipAnimationFrameInResizeObserver'),
+    usePublisher('itemsMeasured')
   )
 
   const [deviation, setDeviation] = React.useState(0)

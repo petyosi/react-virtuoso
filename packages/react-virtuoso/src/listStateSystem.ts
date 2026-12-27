@@ -192,7 +192,7 @@ function getMinOverscanItemCount(value: MinOverscanItemCount | undefined, end: t
 
 export const listStateSystem = u.system(
   ([
-    { data, firstItemIndex, gap, sizes, totalCount },
+    { data, firstItemIndex, gap, sizes, statefulTotalCount, totalCount, trackItemSizes },
     groupedListSystem,
     { listBoundary, topListHeight: rangeTopListHeight, visibleRange },
     { initialTopMostItemIndex, scrolledToInitialItem },
@@ -213,6 +213,7 @@ export const listStateSystem = u.system(
       false
     )
     const itemsRendered = u.stream<ListItems>()
+    const itemsMeasured = u.stream<true>()
     const minOverscanItemCount = u.statefulStream<MinOverscanItemCount>(0)
 
     u.connect(groupedListSystem.topItemsIndexes, topItemsIndexes)
@@ -431,9 +432,36 @@ export const listStateSystem = u.system(
       itemsRendered
     )
 
+    // New items update the list state before endReached receives the new total count, and update it again if their sizes change it.
+    // Items of the expected size cause no second update, so check the list state once more after they are measured.
+    // Fixed size items are not measured, so check after the current update.
+    const newItemsPending = u.statefulStreamFromEmitter(u.pipe(statefulTotalCount, u.distinctUntilChanged(), u.mapTo(true)), false)
+    const newItemsSettled = u.streamFromEmitter(
+      u.pipe(
+        u.merge<unknown>(
+          itemsMeasured,
+          u.pipe(
+            statefulTotalCount,
+            u.debounceTime(0),
+            u.filter(() => !u.getValue(trackItemSizes))
+          )
+        ),
+        u.filter(() => u.getValue(newItemsPending))
+      )
+    )
+
+    // before endReached, which can add items
+    u.connect(u.pipe(newItemsSettled, u.mapTo(false)), newItemsPending)
+
     const endReached = u.streamFromEmitter(
       u.pipe(
-        listState,
+        u.merge(
+          listState,
+          u.pipe(
+            newItemsSettled,
+            u.map(() => u.getValue(listState))
+          )
+        ),
         u.filter(({ items }) => items.length > 0),
         u.withLatestFrom(totalCount, data),
         u.filter(([{ items }, totalCount]) => items[items.length - 1]!.originalIndex === totalCount - 1),
@@ -450,6 +478,9 @@ export const listStateSystem = u.system(
         u.map(([count]) => count)
       )
     )
+
+    // a new data array of the same length does not report the same new items twice
+    u.connect(u.pipe(endReached, u.mapTo(false)), newItemsPending)
 
     const startReached = u.streamFromEmitter(
       u.pipe(
@@ -494,6 +525,7 @@ export const listStateSystem = u.system(
     return {
       endReached,
       initialItemCount,
+      itemsMeasured,
       itemsRendered,
       listState,
       minOverscanItemCount,
