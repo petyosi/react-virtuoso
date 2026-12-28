@@ -307,7 +307,7 @@ export const sizeSystem = u.system(
     const initial = initialSizeState()
     const resetSizes = u.stream<null>()
 
-    const sizes = u.statefulStreamFromEmitter(
+    const sizes: u.StatefulStream<SizeState> = u.statefulStreamFromEmitter(
       u.pipe(
         u.merge<SizeRange[] | null>(sizeRanges, resetSizes),
         u.withLatestFrom(groupIndices, log, gap),
@@ -322,7 +322,9 @@ export const sizeSystem = u.system(
               groupOffsetTree: currentGroupIndices.reduce((tree, index, idx) => insert(tree, index, idx), newTree<number>()),
             }
           }
-          return sizeStateReducer(state, [ranges, ...rest])
+          const current = u.getValue(sizes)
+          const next = sizeStateReducer(current, [ranges, ...rest])
+          return next === current ? state : next
         }, initial),
         u.distinctUntilChanged()
       ),
