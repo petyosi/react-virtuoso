@@ -1,5 +1,6 @@
 import { empty, findMaxKeyValue } from './AATree'
 import { domIOSystem } from './domIOSystem'
+import { sizeRangeSystem } from './sizeRangeSystem'
 import { hasGroups, sizeSystem } from './sizeSystem'
 import * as u from './urx'
 export interface GroupIndexesAndCount {
@@ -22,7 +23,11 @@ export function groupCountsToIndicesAndCount(counts: number[]) {
 }
 
 export const groupedListSystem = u.system(
-  ([{ groupIndices, resetSizes, sizeRanges, sizes, statefulTotalCount, totalCount, trackItemSizes }, { headerHeight, scrollTop }]) => {
+  ([
+    { groupIndices, resetSizes, sizeRanges, sizes, statefulTotalCount, totalCount, trackItemSizes },
+    { headerHeight, scrollTop },
+    { visibleRange },
+  ]) => {
     const groupCounts = u.stream<number[]>()
     const topItemsIndexes = u.stream<[number]>()
     const groupIndicesAndCount = u.streamFromEmitter(u.pipe(groupCounts, u.map(groupCountsToIndicesAndCount)))
@@ -76,18 +81,29 @@ export const groupedListSystem = u.system(
       groupIndices
     )
 
-    u.connect(
+    const activeGroupIndex = u.statefulStreamFromEmitter(
       u.pipe(
         u.combineLatest(scrollTop, sizes, headerHeight),
-        u.filter(([_, sizes]) => hasGroups(sizes)),
+        u.filter(([, sizes]) => hasGroups(sizes)),
         u.map(([scrollTop, state, headerHeight]) => findMaxKeyValue(state.groupOffsetTree, Math.max(scrollTop - headerHeight, 0), 'v')[0]),
+        u.distinctUntilChanged()
+      ),
+      0
+    )
+
+    // Pin the first rendered group, so the range can extend above the group in the viewport.
+    u.connect(
+      u.pipe(
+        u.combineLatest(visibleRange, sizes, scrollTop),
+        u.filter(([, sizes]) => hasGroups(sizes)),
+        u.map(([[startOffset], state]) => findMaxKeyValue(state.groupOffsetTree, startOffset, 'v')[0]),
         u.distinctUntilChanged(),
         u.map((index) => [index])
       ),
       topItemsIndexes
     )
 
-    return { groupCounts, topItemsIndexes }
+    return { activeGroupIndex, groupCounts, topItemsIndexes }
   },
-  u.tup(sizeSystem, domIOSystem)
+  u.tup(sizeSystem, domIOSystem, sizeRangeSystem)
 )

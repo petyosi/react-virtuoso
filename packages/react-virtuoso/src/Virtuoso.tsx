@@ -67,12 +67,13 @@ const combinedSystem = /*#__PURE__*/ u.system(
 
 const DefaultScrollSeekPlaceholder = ({ height }: { height: number }) => <div style={{ height }} />
 
-const GROUP_STYLE = { overflowAnchor: 'none', position: positionStickyCssValue(), zIndex: 1 } as const
+const GROUP_STYLE = { overflowAnchor: 'none', position: positionStickyCssValue(), top: 0, zIndex: 1 } as const
 const ITEM_STYLE = { overflowAnchor: 'none' } as const
 const HORIZONTAL_ITEM_STYLE = { ...ITEM_STYLE, display: 'inline-block', height: '100%' } as const
 
 const Items = /*#__PURE__*/ React.memo(function VirtuosoItems({ showTopList = false }: { showTopList?: boolean }) {
   const listState = useEmitterValue('listState')
+  const activeGroupIndex = useEmitterValue('activeGroupIndex')
 
   const sizeRanges = usePublisher('sizeRanges')
   const useWindowScroll = useEmitterValue('useWindowScroll')
@@ -186,7 +187,7 @@ const Items = /*#__PURE__*/ React.memo(function VirtuosoItems({ showTopList = fa
               data-item-index={item.index}
               data-known-size={item.size}
               key={key}
-              style={GROUP_STYLE}
+              style={index < activeGroupIndex ? { ...GROUP_STYLE, visibility: 'hidden' } : GROUP_STYLE}
             >
               {groupContent(item.index, context)}
             </GroupComponent>
@@ -475,7 +476,7 @@ const WindowViewport: React.FC<React.PropsWithChildren> = ({ children }) => {
   const fixedItemHeight = usePublisher('fixedItemHeight')
   const customScrollParent = useEmitterValue('customScrollParent')
   const useWindowScroll = useEmitterValue('useWindowScroll')
-  const topListHeight = useEmitterValue('topListHeight')
+  const topListHeight = useEmitterValue('renderedTopListHeight')
   const viewportRef = useWindowViewportRectRef(
     windowViewportRect,
     customScrollParent,

@@ -406,10 +406,21 @@ export const listStateSystem = u.system(
       totalCount
     )
 
-    u.connect(
+    const renderedTopListHeight = u.statefulStreamFromEmitter(
       u.pipe(
         listState,
-        u.map((value) => value.topListHeight)
+        u.map((value) => value.topListHeight),
+        u.distinctUntilChanged()
+      ),
+      0
+    )
+    u.connect(
+      u.pipe(
+        u.combineLatest(listState, groupedListSystem.activeGroupIndex, sizes),
+        u.map(([state, activeGroupIndex, sizes]) =>
+          hasGroups(sizes) && state.topItems.length > 0 ? (findMaxKeyValue(sizes.sizeTree, activeGroupIndex)[1] ?? 0) : state.topListHeight
+        ),
+        u.distinctUntilChanged()
       ),
       topListHeight
     )
@@ -498,6 +509,7 @@ export const listStateSystem = u.system(
       listState,
       minOverscanItemCount,
       rangeChanged,
+      renderedTopListHeight,
       startReached,
       topItemsIndexes,
       ...stateFlags,

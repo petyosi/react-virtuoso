@@ -90,7 +90,7 @@ export const listSystem = u.system(
     { scrollToIndex },
     _,
     { topItemCount },
-    { groupCounts },
+    { activeGroupIndex, groupCounts },
     featureGroup1,
   ]) => {
     const { listState, minOverscanItemCount, topItemsIndexes, rangeChanged, ...flags } = listStateSystemOutput
@@ -142,6 +142,7 @@ export const listSystem = u.system(
       totalCount,
       ...followOutput,
 
+      activeGroupIndex,
       groupIndices,
       itemSize,
       listState,
