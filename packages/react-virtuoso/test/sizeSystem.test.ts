@@ -571,6 +571,45 @@ describe('size engine', () => {
       expect(sub).toHaveBeenCalledTimes(1)
       expect(sub).toHaveBeenCalledWith(50)
     })
+
+    it('reconciles a matching measurement with the shifted size tree', () => {
+      const { shiftWith, sizeRanges, sizes, totalCount } = init(sizeSystem)
+
+      publish(totalCount, 30)
+      publish(sizeRanges, [
+        { endIndex: 0, size: 78, startIndex: 0 },
+        { endIndex: 29, size: 44, startIndex: 1 },
+      ])
+      publish(shiftWith, -1)
+
+      publish(sizeRanges, [{ endIndex: 29, size: 44, startIndex: 29 }])
+
+      expect(offsetOf(30, getValue(sizes).offsetTree, 0)).toBe(1320)
+      expect(toKV(getValue(sizes).sizeTree)).toEqual([
+        [0, 44],
+        [30, 78],
+      ])
+    })
+
+    it('applies a changed measurement on top of the shifted size tree', () => {
+      const { shiftWith, sizeRanges, sizes, totalCount } = init(sizeSystem)
+
+      publish(totalCount, 30)
+      publish(sizeRanges, [
+        { endIndex: 0, size: 78, startIndex: 0 },
+        { endIndex: 29, size: 44, startIndex: 1 },
+      ])
+      publish(shiftWith, -1)
+
+      publish(sizeRanges, [{ endIndex: 29, size: 50, startIndex: 29 }])
+
+      expect(offsetOf(30, getValue(sizes).offsetTree, 0)).toBe(1326)
+      expect(toKV(getValue(sizes).sizeTree)).toEqual([
+        [0, 44],
+        [29, 50],
+        [30, 78],
+      ])
+    })
   })
 
   it('trims the sizes when total count decreases', () => {
