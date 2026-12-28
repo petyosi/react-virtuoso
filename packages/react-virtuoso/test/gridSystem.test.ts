@@ -332,6 +332,32 @@ describe('grid system', () => {
         publish(scrollTop, 2000)
         expect(getValue(stateRestoreInProgress)).toBe(false)
       })
+
+      it('scrolls again when a hidden scroller gets measured', () => {
+        const { propsReady, restoreStateFrom, scrollTop, scrollTo, stateRestoreInProgress, totalCount, viewportDimensions } =
+          init(gridSystem)
+        const sub = vi.fn()
+        subscribe(scrollTo, sub)
+
+        publish(totalCount, 1000)
+        publish(restoreStateFrom, snapshot)
+        publish(propsReady, true)
+        // a hidden scroller ignores the scroll and reports nothing
+        expect(sub).toHaveBeenCalledTimes(1)
+        expect(getValue(stateRestoreInProgress)).toBe(true)
+
+        // the viewport is measured when the scroller is shown
+        publish(viewportDimensions, { height: 300, width: 1200 })
+        expect(sub).toHaveBeenCalledTimes(2)
+        expect(sub).toHaveBeenLastCalledWith({ top: 2000 })
+
+        publish(scrollTop, 2000)
+        expect(getValue(stateRestoreInProgress)).toBe(false)
+
+        // the restore is over, later measurements do not scroll
+        publish(viewportDimensions, { height: 400, width: 1200 })
+        expect(sub).toHaveBeenCalledTimes(2)
+      })
     })
   })
 })

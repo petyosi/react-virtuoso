@@ -173,11 +173,32 @@ export const gridSystem = /*#__PURE__*/ u.system(
           const restoreScrollTop = () => {
             // wait for the list height to be rendered before scrolling, otherwise the scroll position gets clamped
             skipFrames(1, () => {
-              // the scroller reports back the position even if it does not move, so this can't hang
+              const scrollToSnapshot = () => {
+                u.publish(scrollTo, { top: snapshot.scrollTop })
+              }
+              // A hidden scroller (display: none) ignores the scroll and reports nothing. Its viewport is measured
+              // only when it is shown, so scroll again then.
+              const unsubscribeRetry = u.subscribe(
+                u.pipe(
+                  viewportDimensions,
+                  // the current value comes from the snapshot, it is not a measurement
+                  u.skip(1),
+                  u.filter(({ height }) => height > 0)
+                ),
+                () => {
+                  skipFrames(1, () => {
+                    if (u.getValue(stateRestoreInProgress)) {
+                      scrollToSnapshot()
+                    }
+                  })
+                }
+              )
+              // a visible scroller reports back the position even if it does not move
               u.handleNext(scrollTop, () => {
+                unsubscribeRetry()
                 u.publish(stateRestoreInProgress, false)
               })
-              u.publish(scrollTo, { top: snapshot.scrollTop })
+              scrollToSnapshot()
             })
           }
           // the list has no height until there are items, so wait for data that arrives later
