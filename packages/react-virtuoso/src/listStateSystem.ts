@@ -214,6 +214,8 @@ export const listStateSystem = u.system(
       ),
       false
     )
+    // an initially empty list has no items to measure, so there is nothing to wait for
+    const awaitsInitialSizes = u.statefulStream(false)
     const itemsRendered = u.stream<ListItems>()
     const minOverscanItemCount = u.statefulStream<MinOverscanItemCount>(0)
 
@@ -282,7 +284,7 @@ export const listStateSystem = u.system(
             }
 
             if (empty(sizeTree)) {
-              if (initialItemCountValue > 0 && !u.getValue(sizesMeasured)) {
+              if (initialItemCountValue > 0 && u.getValue(awaitsInitialSizes) && !u.getValue(sizesMeasured)) {
                 return null
               }
               const state = buildListState(
@@ -405,6 +407,14 @@ export const listStateSystem = u.system(
         u.distinctUntilChanged()
       ),
       EMPTY_LIST_STATE
+    )
+
+    u.connect(
+      u.pipe(
+        listState,
+        u.map(({ items }) => items.length > 0)
+      ),
+      awaitsInitialSizes
     )
 
     u.connect(
