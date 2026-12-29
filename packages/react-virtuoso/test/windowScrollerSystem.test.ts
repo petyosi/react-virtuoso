@@ -54,6 +54,28 @@ describe('window scroller system', () => {
     expect(sub).toHaveBeenCalledWith({ top: 500 })
   })
 
+  it.each([0, 3000])('does not scroll by the first measurement while scrolling up (initial list height %i)', (listHeight) => {
+    const { listState, propsReady, sizeRanges, totalCount, windowScrollBy, windowScrollContainerState, windowViewportRect } =
+      u.init(listSystem)
+    const scrollBy = vi.fn()
+    u.subscribe(windowScrollBy, scrollBy)
+    u.publish(totalCount, 100)
+    u.publish(propsReady, true)
+
+    // Overscan can mount a nested list above the viewport while the window is already moving up.
+    u.publish(windowViewportRect, { listHeight, offsetTop: 100, visibleHeight: 200, visibleWidth: 800 })
+    u.publish(windowScrollContainerState, { scrollHeight: 5000, scrollTop: 3000, viewportHeight: 200 })
+    u.publish(windowScrollContainerState, { scrollHeight: 5000, scrollTop: 2960, viewportHeight: 200 })
+    u.publish(sizeRanges, [{ endIndex: 0, size: 30, startIndex: 0 }])
+
+    expect(u.getValue(listState).items[0]?.index).toBe(95)
+    expect(scrollBy).not.toHaveBeenCalled()
+
+    // Only the subsequent resize should move the window.
+    u.publish(sizeRanges, [{ endIndex: 95, size: 40, startIndex: 95 }])
+    expect(scrollBy).toHaveBeenCalledWith({ behavior: 'auto', top: 10 })
+  })
+
   it('uses the list element height as scrollHeight', () => {
     const { scrollContainerState, windowScrollContainerState, windowViewportRect } = u.init(listSystem)
     const sub = vi.fn()
