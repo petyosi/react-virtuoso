@@ -16,11 +16,19 @@ const COLUMN_COUNT = 2
 
 const ItemContent: VirtuosoMasonryProps<number, unknown>['ItemContent'] = ({ data }) => <div style={{ height: ITEM_HEIGHT }}>{data}</div>
 
-const ScrollParent = ({ scrollerStyle, useScrollParent = true }: { scrollerStyle?: CSSProperties; useScrollParent?: boolean }) => {
+interface ScrollParentProps {
+  header?: ReactNode
+  scrollerStyle?: CSSProperties
+  useScrollParent?: boolean
+}
+
+const Header = ({ height = HEADER_HEIGHT }: { height?: number }) => <div style={{ height }}>Header</div>
+
+const ScrollParent = ({ header = <Header />, scrollerStyle, useScrollParent = true }: ScrollParentProps) => {
   const [scrollParent, setScrollParent] = useState<HTMLDivElement | null>(null)
   return (
     <div data-testid="scroll-parent" ref={setScrollParent} style={{ height: PARENT_HEIGHT, overflowY: 'auto' }}>
-      <div style={{ height: HEADER_HEIGHT }}>Header</div>
+      {header}
       <VirtuosoMasonry
         columnCount={COLUMN_COUNT}
         customScrollParent={useScrollParent ? scrollParent : null}
@@ -99,4 +107,52 @@ test('measures its own scroller again when the custom scroll parent is removed',
   // The masonry's own scroller is at the top, so it renders the same items as one that never had a scroll parent
   const lastVisibleItem = (PARENT_HEIGHT / ITEM_HEIGHT) * COLUMN_COUNT - 1
   await expect.poll(() => [Math.min(...renderedIndexes()), Math.max(...renderedIndexes())]).toEqual([0, lastVisibleItem])
+})
+
+const nextFrame = async () => {
+  await new Promise<void>((resolve) => {
+    requestAnimationFrame(() => {
+      resolve()
+    })
+  })
+}
+
+function renderWithHeader() {
+  let updateHeader: (value: ReactNode) => void = () => {}
+  const ChangingHeader = () => {
+    const [header, setHeader] = useState<ReactNode>(<Header key="first" />)
+    updateHeader = setHeader
+    return <ScrollParent header={header} />
+  }
+  return {
+    ...render(<ChangingHeader />),
+    setHeader: (header: ReactNode) => {
+      act(() => {
+        updateHeader(header)
+      })
+    },
+  }
+}
+
+test.each([
+  { change: 'is removed', header: null, visibleRows: 6 },
+  { change: 'shrinks', header: <Header height={ITEM_HEIGHT} key="first" />, visibleRows: 5 },
+])('renders the items in view when the content above it $change without a scroll', async ({ header, visibleRows }) => {
+  const { renderedIndexes, setHeader } = renderWithHeader()
+  await expect.poll(() => renderedIndexes().length).toBe(4 * COLUMN_COUNT)
+
+  setHeader(header)
+  await expect.poll(() => renderedIndexes().length).toBe(visibleRows * COLUMN_COUNT)
+})
+
+test('follows content that is added above it later', async () => {
+  const { renderedIndexes, setHeader } = renderWithHeader()
+  await expect.poll(() => renderedIndexes().length).toBe(4 * COLUMN_COUNT)
+
+  setHeader(<Header key="second" />)
+  // The new header is measured before it is removed
+  await nextFrame()
+  await nextFrame()
+  setHeader(null)
+  await expect.poll(() => renderedIndexes().length).toBe(6 * COLUMN_COUNT)
 })

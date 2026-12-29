@@ -379,11 +379,22 @@ const VirtuosoScroller: React.FC<ScrollerProps> = ({ style: passedStyle, ...html
     const scrollParentWindow = customScrollParent.ownerDocument.defaultView ?? window
     const scrollParentObserver = new scrollParentWindow.ResizeObserver(handleScrollParentUpdate)
     scrollParentObserver.observe(customScrollParent, { box: 'border-box' })
+    // Content above the masonry can move it without a scroll or a resize of the parent. Observing the parent's
+    // children catches that: one that changes, appears or is removed (its size becomes 0) reports a new size.
+    const observeChildren = () => {
+      for (const child of customScrollParent.children) {
+        scrollParentObserver.observe(child, { box: 'border-box' })
+      }
+    }
+    const childrenObserver = new scrollParentWindow.MutationObserver(observeChildren)
+    childrenObserver.observe(customScrollParent, { childList: true })
+    observeChildren()
     customScrollParent.addEventListener('scroll', handleScrollParentUpdate)
     handleScrollParentUpdate()
     return () => {
       customScrollParent.removeEventListener('scroll', handleScrollParentUpdate)
       scrollParentObserver.disconnect()
+      childrenObserver.disconnect()
       // Observing the scroller again measures it anew, so it does not keep the scroll parent's values
       const scroller = scrollerRef.current
       if (scroller !== null) {
