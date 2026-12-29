@@ -100,6 +100,19 @@ describe('storage adapters', () => {
     unsubscribe()
   })
 
+  it.each(['a; b', '100%', '%3B', ' padded ', 'line\nbreak', 'a=b, "c"'])('round-trips the cookie value %j', (value) => {
+    const adapter = createCookieStorageAdapter({ path: '/' })
+
+    adapter.write('key', value)
+    expect(adapter.read('key')).toEqual({ present: true, value })
+  })
+
+  it('reads a cookie with a bare percent sign', () => {
+    document.cookie = 'key=100%; path=/'
+
+    expect(createCookieStorageAdapter().read('key')).toEqual({ present: true, value: '100%' })
+  })
+
   it('removes cookies when a future expiry is configured', () => {
     const adapter = createCookieStorageAdapter({ expires: '7d', path: '/' })
 
