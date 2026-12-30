@@ -397,8 +397,8 @@ export const gridSystem = /*#__PURE__*/ u.system(
     u.connect(
       u.pipe(
         scrollToIndex,
-        u.withLatestFrom(viewportDimensions, itemDimensions, totalCount, gap),
-        u.map(([location, viewportDimensions, itemDimensions, totalCount, gap]) => {
+        u.withLatestFrom(viewportDimensions, itemDimensions, totalCount, gap, headerHeight),
+        u.map(([location, viewportDimensions, itemDimensions, totalCount, gap, headerHeight]) => {
           const normalLocation = normalizeIndexLocation(location) as FlatIndexLocationWithAlign
           const { align, behavior, offset } = normalLocation
           let index = normalLocation.index
@@ -408,7 +408,7 @@ export const gridSystem = /*#__PURE__*/ u.system(
 
           index = max(0, min(totalCount - 1, index))
 
-          let top = itemTop(viewportDimensions, gap, itemDimensions, index)
+          let top = itemTop(viewportDimensions, gap, itemDimensions, index) + headerHeight
 
           if (align === 'end') {
             top = round(top - viewportDimensions.height + itemDimensions.height)
