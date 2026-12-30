@@ -54,6 +54,32 @@ describe('SSR List', () => {
     expect(document.querySelector('#root > div > div > div')?.innerHTML).toEqual('Item 10')
   })
 
+  describe('initialTopMostItemIndex with totalCount and no data', () => {
+    function serverRows(totalCount: number, initialTopMostItemIndex: number) {
+      const html = ReactDOMServer.renderToString(
+        <Virtuoso
+          initialItemCount={3}
+          initialTopMostItemIndex={initialTopMostItemIndex}
+          itemContent={(index) => `Row ${index}`}
+          totalCount={totalCount}
+        />
+      )
+      return html.match(/Row \d+/g) ?? []
+    }
+
+    it('renders the items from the initial index', () => {
+      expect(serverRows(100, 50)).toEqual(['Row 50', 'Row 51', 'Row 52'])
+    })
+
+    it('does not render past the last item', () => {
+      expect(serverRows(100, 99)).toEqual(['Row 99'])
+    })
+
+    it('renders no items when the list is empty', () => {
+      expect(serverRows(0, 0)).toEqual([])
+    })
+  })
+
   it('renders 3 groups and their children', () => {
     const html = ReactDOMServer.renderToString(<GroupedVirtuoso groupCounts={[10, 10, 10, 10, 10]} id="root" initialItemCount={25} />)
     const { document } = new JSDOM(html).window
