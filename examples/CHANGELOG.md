@@ -1,5 +1,13 @@
 # @virtuoso.dev/examples
 
+## 0.0.45
+
+### Patch Changes
+
+- Updated dependencies [[`650589e`](https://github.com/petyosi/react-virtuoso/commit/650589ef1ca837453dfebb32d6a95680c4233d0d)]:
+  - @virtuoso.dev/reactive-engine-core@0.3.1
+  - @virtuoso.dev/reactive-engine-react@1.0.0
+
 ## 0.0.44
 
 ### Patch Changes

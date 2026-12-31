@@ -1,5 +1,11 @@
 # Change Log - @virtuoso.dev/gurx
 
+## 1.2.4
+
+### Patch Changes
+
+- [#1641](https://github.com/petyosi/react-virtuoso/pull/1641) [`6cd0182`](https://github.com/petyosi/react-virtuoso/commit/6cd018232edc47bfda3039f455b7a7f2e122a236) Thanks [@petyosi](https://github.com/petyosi)! - Fix derived nodes that kept a stale value after a subscriber published during a cycle. When the outer cycle later computed a `combine`, `combineCells`, or `withLatestFrom` node, it could read the value from before the nested publication and overwrite the correct result. A running cycle now uses the values that a nested cycle gives to cells, and to signals computed from cells. A signal that you publish directly, or that is computed from such a signal, keeps its own value in each cycle.
+
 ## 1.2.3
 
 ### Patch Changes

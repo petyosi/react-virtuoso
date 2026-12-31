@@ -1,5 +1,16 @@
 # @virtuoso.dev/reactive-engine-examples
 
+## 0.0.25
+
+### Patch Changes
+
+- Updated dependencies [[`650589e`](https://github.com/petyosi/react-virtuoso/commit/650589ef1ca837453dfebb32d6a95680c4233d0d)]:
+  - @virtuoso.dev/reactive-engine-core@0.3.1
+  - @virtuoso.dev/reactive-engine-query@3.0.0
+  - @virtuoso.dev/reactive-engine-react@1.0.0
+  - @virtuoso.dev/reactive-engine-router@2.0.1
+  - @virtuoso.dev/reactive-engine-storage@4.0.0
+
 ## 0.0.24
 
 ### Patch Changes

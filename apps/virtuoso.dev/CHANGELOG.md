@@ -1,5 +1,14 @@
 # @virtuoso.dev/virtuoso.dev
 
+## 0.0.28
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @virtuoso.dev/masonry@1.4.5
+  - @virtuoso.dev/data-table@0.6.8
+  - @virtuoso.dev/reactive-engine-react@1.0.0
+
 ## 0.0.27
 
 ### Patch Changes

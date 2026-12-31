@@ -1,5 +1,11 @@
 # @virtuoso.dev/reactive-engine-core
 
+## 0.3.1
+
+### Patch Changes
+
+- [#1641](https://github.com/petyosi/react-virtuoso/pull/1641) [`650589e`](https://github.com/petyosi/react-virtuoso/commit/650589ef1ca837453dfebb32d6a95680c4233d0d) Thanks [@petyosi](https://github.com/petyosi)! - Fix a lost value when a subscriber published to a stream that was already emitting. The nested publication replaced the value in the outer cycle, so nodes downstream of the stream processed the nested value twice and never received the outer one. A stream that you publish directly, or that is computed from such a stream, now keeps its own value in each cycle. Cells, and streams computed only from cells, still use the nested value. Child engines receive each value once.
+
 ## 0.3.0
 
 ### Minor Changes
