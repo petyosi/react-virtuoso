@@ -1,5 +1,11 @@
 # @virtuoso.dev/data-table
 
+## 0.6.9
+
+### Patch Changes
+
+- [#1644](https://github.com/petyosi/react-virtuoso/pull/1644) [`4ae7415`](https://github.com/petyosi/react-virtuoso/commit/4ae741579f5aba097b6f0cfefd896c9577fd1226) Thanks [@petyosi](https://github.com/petyosi)! - Keep group headers mounted after initial measurement and when they switch between inline and sticky positioning while still rendered.
+
 ## 0.6.8
 
 ### Patch Changes
