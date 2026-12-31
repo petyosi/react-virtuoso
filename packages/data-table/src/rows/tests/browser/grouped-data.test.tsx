@@ -49,6 +49,57 @@ function buildGroupedData(groupSizes: number[]) {
 }
 
 describe('grouped data', () => {
+  test('keeps group rows mounted through measurement and sticky transitions', async () => {
+    const tableData = buildGroupedData([3, 20])
+    let probe: HTMLElement | null = null
+
+    function captureProbe(element: HTMLDivElement | null) {
+      const row = element?.parentElement
+      if (row?.dataset.index === '0' && row.dataset.knownSize === '0') {
+        probe ??= row
+      }
+    }
+
+    const screen = await render(
+      <VirtuosoDataTable
+        style={{ height: CONTAINER_HEIGHT, width: CONTAINER_WIDTH }}
+        source={tableData}
+        computeRowKey={({ data }) => ('groupName' in data ? data.groupName : data.name)}
+      >
+        <GroupHeaderCell>
+          {({ row }) => (
+            <div ref={captureProbe} style={{ height: ROW_HEIGHT }}>
+              {(row.data as GroupItem).groupName}
+            </div>
+          )}
+        </GroupHeaderCell>
+        <Column field="name">
+          <ColumnHeader>{() => <div style={{ width: COLUMN_WIDTH, height: HEADER_HEIGHT }}>Name</div>}</ColumnHeader>
+          <Cell>{({ cellValue }) => <div style={{ height: ROW_HEIGHT }}>{String(cellValue ?? '')}</div>}</Cell>
+        </Column>
+      </VirtuosoDataTable>
+    )
+
+    await waitForReady(screen)
+    const groupRow = (index: number) => screen.container.querySelector<HTMLElement>(`${groupRowSelector}[data-index="${index}"]`)
+    expect(probe).not.toBeNull()
+    await expect.poll(() => groupRow(0)?.style.position).toBe('sticky')
+    expect(groupRow(0)).toBe(probe)
+    expect(groupRow(0)?.dataset.knownSize).toBe(String(ROW_HEIGHT))
+
+    const secondIndex = tableData.groups[1]!.index
+    const second = groupRow(secondIndex)
+    expect(second?.style.position).toBe('absolute')
+    const scroller = screen.container.querySelector<HTMLElement>('[data-testid=virtuoso-table-scroller]')!
+    scroller.scrollTop = secondIndex * ROW_HEIGHT
+    await expect.poll(() => groupRow(secondIndex)?.style.position).toBe('sticky')
+    expect(groupRow(secondIndex)).toBe(second)
+
+    scroller.scrollTop = 0
+    await expect.poll(() => groupRow(secondIndex)?.style.position).toBe('absolute')
+    expect(groupRow(secondIndex)).toBe(second)
+  })
+
   test('renders group header rows with data-group-row attribute', async () => {
     const tableData = buildGroupedData([3, 3])
 
