@@ -105,6 +105,17 @@ const nodeDefs$$ = new Map<symbol, CellDefinition<any> | PipeDefinition<any, any
 
 let currentRealm$$: Realm | undefined = undefined
 
+function someInSet(items: Iterable<symbol>, set: ReadonlySet<symbol>) {
+  if (set.size > 0) {
+    for (const item of items) {
+      if (set.has(item)) {
+        return true
+      }
+    }
+  }
+  return false
+}
+
 function runInRealmContext<T>(realm: Realm, fn: () => T): T {
   const prevRealm = currentRealm$$
   currentRealm$$ = realm
@@ -120,6 +131,11 @@ function runInRealmContext<T>(realm: Realm, fn: () => T): T {
  *
  */
 export class Realm {
+  // A subscriber can publish while a cycle runs. The nested cycle writes its accepted values into the running
+  // cycles that already hold the node, so an outer cycle does not compute from a value older than the realm state.
+  // `commands` are the signals that a cycle emitted from a published signal instead of from state. Each cycle has
+  // its own command to process, so those values do not cross between cycles.
+  private readonly activeCycles: { commands: Set<symbol>; dirtyState: Map<symbol, unknown> }[] = []
   private readonly definitionRegistry = new Set<symbol>()
   private readonly distinctNodes = new Map<symbol, Comparator<unknown>>()
   private readonly executionMaps = new Map<symbol | symbol[], ExecutionMap>()
@@ -825,48 +841,68 @@ export class Realm {
       })
     }
 
-    this.inContext(() => {
-      for (const nextId of participatingNodeKeys) {
-        if (skipSet.has(nextId)) {
-          continue
-        }
-        let resolved = false
-        const done = (value: unknown) => {
-          const dnRef = this.distinctNodes.get(nextId)
-          if (dnRef?.(readState(nextId), value) === true) {
-            resolved = false
-            return
+    const commands = new Set<symbol>()
+    this.activeCycles.push({ commands, dirtyState })
+    try {
+      this.inContext(() => {
+        for (const nextId of participatingNodeKeys) {
+          if (skipSet.has(nextId)) {
+            continue
           }
-          resolved = true
-          dirtyState.set(nextId, value)
-          if (this.state.has(nextId)) {
-            this.state.set(nextId, value)
-          }
-        }
-        if (Object.hasOwn(rootValues, nextId)) {
-          done(rootValues[nextId])
-        } else {
-          map.projections.use(nextId, (nodeProjections) => {
-            for (const projection of nodeProjections) {
-              const args = projection.sourceAndPullNodes.map(readState)
-              projection.map(done)(...args)
+          let resolved = false
+          let isCommand = !this.state.has(nextId) && Object.hasOwn(rootValues, nextId)
+          const done = (value: unknown) => {
+            const dnRef = this.distinctNodes.get(nextId)
+            if (dnRef?.(readState(nextId), value) === true) {
+              resolved = false
+              return
             }
-          })
-        }
+            resolved = true
+            dirtyState.set(nextId, value)
+            if (isCommand) {
+              commands.add(nextId)
+            } else {
+              // A cell can replace the command that another source gave to this signal in the same cycle.
+              commands.delete(nextId)
+              for (const cycle of this.activeCycles) {
+                // Adding the node to a cycle that has not reached it would make a signal look like it already emitted there.
+                if (cycle.dirtyState !== dirtyState && cycle.dirtyState.has(nextId) && !cycle.commands.has(nextId)) {
+                  cycle.dirtyState.set(nextId, value)
+                }
+              }
+            }
+            if (this.state.has(nextId)) {
+              this.state.set(nextId, value)
+            }
+          }
+          if (Object.hasOwn(rootValues, nextId)) {
+            done(rootValues[nextId])
+          } else {
+            map.projections.use(nextId, (nodeProjections) => {
+              for (const projection of nodeProjections) {
+                isCommand = !this.state.has(nextId) && someInSet(projection.sources, commands)
+                const args = projection.sourceAndPullNodes.map(readState)
+                projection.map(done)(...args)
+              }
+            })
+          }
 
-        if (resolved) {
-          const value = dirtyState.get(nextId)
-          this.subscriptions.use(nextId, (nodeSubscriptions) => {
-            for (const subscription of nodeSubscriptions) {
-              subscription(value)
-            }
-          })
-          this.singletonSubscriptions.get(nextId)?.(value)
-        } else {
-          nodeWillNotEmit(nextId)
+          if (resolved) {
+            const value = dirtyState.get(nextId)
+            this.subscriptions.use(nextId, (nodeSubscriptions) => {
+              for (const subscription of nodeSubscriptions) {
+                subscription(value)
+              }
+            })
+            this.singletonSubscriptions.get(nextId)?.(value)
+          } else {
+            nodeWillNotEmit(nextId)
+          }
         }
-      }
-    })
+      })
+    } finally {
+      this.activeCycles.pop()
+    }
   }
 
   /**
