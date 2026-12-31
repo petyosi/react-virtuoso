@@ -105,7 +105,8 @@ export function buildListStateFromItemCount(
   sizes: SizeState,
   firstItemIndex: number,
   gap: number,
-  data: readonly unknown[] | undefined
+  data: readonly unknown[] | undefined,
+  totalCount: number | undefined
 ) {
   let includedGroupsCount = 0
   if (sizes.groupIndices.length > 0) {
@@ -118,12 +119,13 @@ export function buildListStateFromItemCount(
   }
 
   const unadjustedCount = itemCount + includedGroupsCount
-  const hasData = data !== undefined
-  const dataLength = data?.length ?? 0
-  const initialTopMostItemIndexNumber = getInitialTopMostItemIndexNumber(initialTopMostItemIndex, hasData ? dataLength : unadjustedCount)
-  // when the data prop is set, items are read from it starting at initialTopMostItemIndexNumber,
-  // so the count cannot exceed the items remaining after it - an explicitly empty data renders no items
-  const adjustedCount = hasData ? Math.max(0, Math.min(unadjustedCount, dataLength - initialTopMostItemIndexNumber)) : unadjustedCount
+  // when the data prop is set, items are read from it, so its length takes precedence over totalCount
+  const knownCount = data?.length ?? totalCount
+  const initialTopMostItemIndexNumber = getInitialTopMostItemIndexNumber(initialTopMostItemIndex, knownCount ?? unadjustedCount)
+  // items are rendered starting at initialTopMostItemIndexNumber,
+  // so the count cannot exceed the items remaining after it - an explicitly empty list renders no items
+  const adjustedCount =
+    knownCount === undefined ? unadjustedCount : Math.max(0, Math.min(unadjustedCount, knownCount - initialTopMostItemIndexNumber))
 
   const items = Array.from({ length: adjustedCount }).map((_, index) => ({
     data: data?.[index + initialTopMostItemIndexNumber],
@@ -212,6 +214,8 @@ export const listStateSystem = u.system(
       ),
       false
     )
+    // an initially empty list has no items to measure, so there is nothing to wait for
+    const awaitsInitialSizes = u.statefulStream(false)
     const itemsRendered = u.stream<ListItems>()
     const minOverscanItemCount = u.statefulStream<MinOverscanItemCount>(0)
 
@@ -268,11 +272,19 @@ export const listStateSystem = u.system(
               if (initialItemCountValue === 0) {
                 return { ...EMPTY_LIST_STATE, totalCount }
               }
-              return buildListStateFromItemCount(initialItemCountValue, initialTopMostItemIndex, sizes, firstItemIndex, gap, data)
+              return buildListStateFromItemCount(
+                initialItemCountValue,
+                initialTopMostItemIndex,
+                sizes,
+                firstItemIndex,
+                gap,
+                data,
+                totalCount
+              )
             }
 
             if (empty(sizeTree)) {
-              if (initialItemCountValue > 0 && !u.getValue(sizesMeasured)) {
+              if (initialItemCountValue > 0 && u.getValue(awaitsInitialSizes) && !u.getValue(sizesMeasured)) {
                 return null
               }
               const state = buildListState(
@@ -395,6 +407,14 @@ export const listStateSystem = u.system(
         u.distinctUntilChanged()
       ),
       EMPTY_LIST_STATE
+    )
+
+    u.connect(
+      u.pipe(
+        listState,
+        u.map(({ items }) => items.length > 0)
+      ),
+      awaitsInitialSizes
     )
 
     u.connect(

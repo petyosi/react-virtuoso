@@ -128,6 +128,46 @@ describe('list engine', () => {
       expect(getValue(listState).items).toHaveLength(0)
     })
 
+    it('renders items that arrive after mounting empty with initialItemCount', () => {
+      const { initialItemCount, listState, propsReady, scrollTop, totalCount, viewportHeight } = init(listSystem)
+
+      publish(scrollTop, 0)
+      publish(totalCount, 0)
+      publish(initialItemCount, 3)
+      publish(propsReady, true)
+      publish(viewportHeight, 200)
+      expect(getValue(listState).items).toHaveLength(0)
+
+      publish(totalCount, 100)
+      expect(getValue(listState).items).toHaveLength(1)
+    })
+
+    it('renders data that arrives after mounting empty with initialItemCount', () => {
+      const { data, initialItemCount, listState, propsReady, scrollTop, viewportHeight } = init(listSystem)
+
+      publish(scrollTop, 0)
+      publish(data, [])
+      publish(initialItemCount, 3)
+      publish(propsReady, true)
+      publish(viewportHeight, 200)
+      expect(getValue(listState).items).toHaveLength(0)
+
+      publish(data, ['a', 'b', 'c'])
+      expect(getValue(listState).items.map((item) => item.data)).toEqual(['a'])
+    })
+
+    it('keeps the initial items until they are measured', () => {
+      const { initialItemCount, listState, propsReady, scrollTop, totalCount, viewportHeight } = init(listSystem)
+
+      publish(scrollTop, 0)
+      publish(totalCount, 100)
+      publish(initialItemCount, 3)
+      publish(propsReady, true)
+      publish(viewportHeight, 200)
+
+      expect(getValue(listState).items).toHaveLength(3)
+    })
+
     it('renders initialItemCount items on mount when data is omitted', () => {
       const { initialItemCount, listState, propsReady } = init(listSystem)
 
