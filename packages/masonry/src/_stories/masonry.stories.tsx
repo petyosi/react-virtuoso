@@ -79,6 +79,22 @@ export const WindowExample = () => {
   )
 }
 
+export const CustomScrollParentExample = () => {
+  const data = useMemo(() => {
+    return Array.from({ length: 1000 }, (_, index) => index)
+  }, [])
+  const [scrollParent, setScrollParent] = useState<HTMLDivElement | null>(null)
+
+  return (
+    <div ref={setScrollParent} style={{ border: '1px solid black', height: 400, overflowY: 'auto' }}>
+      <div style={{ border: '1px solid black', height: 200 }}>
+        <h1>Header</h1>
+      </div>
+      <VirtuosoMasonry columnCount={3} customScrollParent={scrollParent} data={data} ItemContent={ItemContent} />
+    </div>
+  )
+}
+
 export const DynamicDataExample = () => {
   const [data, setData] = useState(() => {
     return Array.from({ length: 0 }, (_, index) => index)

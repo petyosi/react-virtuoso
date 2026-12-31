@@ -1,7 +1,7 @@
 import { Cell, combine, filter, link, pipe, pub, scan, sub } from '@virtuoso.dev/gurx'
 
 import { data$, totalCount$ } from './data'
-import { listOffset$, scrollTop$, useWindowScroll$, visibleListHeight$ } from './dom'
+import { customScrollParent$, listOffset$, scrollTop$, useWindowScroll$, visibleListHeight$ } from './dom'
 import { columnCount$, indexesInColumns$, initialItemCount$, offsetTrees$, sizeTrees$, totalHeights$ } from './masonry-sizes'
 import { empty, newTree } from './sizing/AATree'
 import { rangesWithinOffsets } from './sizing/rangesWithinOffsets'
@@ -49,7 +49,8 @@ export const masonryItemsState$ = Cell<MasonryItemsState<unknown>>({ columns: []
         indexesInColumns$,
         initialItemCount$,
         listOffset$,
-        useWindowScroll$
+        useWindowScroll$,
+        customScrollParent$
       ),
       scan(
         (
@@ -67,13 +68,14 @@ export const masonryItemsState$ = Cell<MasonryItemsState<unknown>>({ columns: []
             initialItemCount,
             listOffset,
             useWindowScroll,
+            customScrollParent,
           ]
         ) => {
           if (totalCount === 0) {
             return current
           }
 
-          const listOffsetTop = useWindowScroll ? listOffset + scrollTop : 0
+          const listOffsetTop = useWindowScroll || customScrollParent !== null ? listOffset + scrollTop : 0
           const viewportTop = Math.min(Math.max(scrollTop - listOffsetTop, 0), Math.max(...totalHeights) - visibleListHeight)
           const viewportBottom = viewportTop + visibleListHeight
 
