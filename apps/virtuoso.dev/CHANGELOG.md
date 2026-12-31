@@ -1,5 +1,12 @@
 # @virtuoso.dev/virtuoso.dev
 
+## 0.0.29
+
+### Patch Changes
+
+- Updated dependencies [[`4ae7415`](https://github.com/petyosi/react-virtuoso/commit/4ae741579f5aba097b6f0cfefd896c9577fd1226)]:
+  - @virtuoso.dev/data-table@0.6.9
+
 ## 0.0.28
 
 ### Patch Changes
