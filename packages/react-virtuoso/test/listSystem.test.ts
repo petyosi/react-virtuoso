@@ -49,8 +49,9 @@ describe('list engine', () => {
     })
 
     it('returns the full set if a an initialItemCount is set', () => {
-      const { initialItemCount, listState, propsReady } = init(listSystem)
+      const { initialItemCount, listState, propsReady, totalCount } = init(listSystem)
 
+      publish(totalCount, 100)
       publish(initialItemCount, 10)
       publish(propsReady, true)
       expect(getValue(listState).items).toHaveLength(10)
@@ -129,14 +130,24 @@ describe('list engine', () => {
     })
 
     it('renders initialItemCount items on mount when data is omitted', () => {
-      const { initialItemCount, listState, propsReady } = init(listSystem)
+      const { initialItemCount, listState, propsReady, totalCount } = init(listSystem)
 
+      publish(totalCount, 100)
       publish(initialItemCount, 3)
       publish(propsReady, true)
 
       const items = getValue(listState).items
       expect(items).toHaveLength(3)
       expect(items.every((item) => item.data === undefined)).toBe(true)
+    })
+
+    it('renders no initialItemCount items on mount when totalCount is 0 and data is omitted', () => {
+      const { initialItemCount, listState, propsReady } = init(listSystem)
+
+      publish(initialItemCount, 3)
+      publish(propsReady, true)
+
+      expect(getValue(listState).items).toHaveLength(0)
     })
 
     it('returns the full set if a fixed item height is set', () => {

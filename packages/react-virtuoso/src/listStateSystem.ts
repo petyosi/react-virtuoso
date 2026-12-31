@@ -99,13 +99,27 @@ function buildListState(
   }
 }
 
+// items are read from data when it is set, so its length can be shorter than totalCount;
+// the range cannot go past the last available item, and an empty list has no items
+function initialItemRange(
+  itemCount: number,
+  initialTopMostItemIndex: InitialTopMostItemIndexLocation,
+  data: readonly unknown[] | undefined,
+  totalCount: number
+) {
+  const availableCount = data === undefined ? totalCount : data.length
+  const startIndex = getInitialTopMostItemIndexNumber(initialTopMostItemIndex, availableCount)
+  return { count: Math.max(0, Math.min(itemCount, availableCount - startIndex)), startIndex }
+}
+
 export function buildListStateFromItemCount(
   itemCount: number,
   initialTopMostItemIndex: InitialTopMostItemIndexLocation,
   sizes: SizeState,
   firstItemIndex: number,
   gap: number,
-  data: readonly unknown[] | undefined
+  data: readonly unknown[] | undefined,
+  totalCount: number
 ) {
   let includedGroupsCount = 0
   if (sizes.groupIndices.length > 0) {
@@ -118,12 +132,12 @@ export function buildListStateFromItemCount(
   }
 
   const unadjustedCount = itemCount + includedGroupsCount
-  const hasData = data !== undefined
-  const dataLength = data?.length ?? 0
-  const initialTopMostItemIndexNumber = getInitialTopMostItemIndexNumber(initialTopMostItemIndex, hasData ? dataLength : unadjustedCount)
-  // when the data prop is set, items are read from it starting at initialTopMostItemIndexNumber,
-  // so the count cannot exceed the items remaining after it - an explicitly empty data renders no items
-  const adjustedCount = hasData ? Math.max(0, Math.min(unadjustedCount, dataLength - initialTopMostItemIndexNumber)) : unadjustedCount
+  const { count: adjustedCount, startIndex: initialTopMostItemIndexNumber } = initialItemRange(
+    unadjustedCount,
+    initialTopMostItemIndex,
+    data,
+    totalCount
+  )
 
   const items = Array.from({ length: adjustedCount }).map((_, index) => ({
     data: data?.[index + initialTopMostItemIndexNumber],
@@ -268,7 +282,15 @@ export const listStateSystem = u.system(
               if (initialItemCountValue === 0) {
                 return { ...EMPTY_LIST_STATE, totalCount }
               }
-              return buildListStateFromItemCount(initialItemCountValue, initialTopMostItemIndex, sizes, firstItemIndex, gap, data)
+              return buildListStateFromItemCount(
+                initialItemCountValue,
+                initialTopMostItemIndex,
+                sizes,
+                firstItemIndex,
+                gap,
+                data,
+                totalCount
+              )
             }
 
             if (empty(sizeTree)) {
