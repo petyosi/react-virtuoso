@@ -1,6 +1,6 @@
 {
   "name": "@virtuoso.dev/reactive-engine-core",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "private": false,
   "description": "Framework-agnostic reactive state engine built on a graph of typed nodes.",
   "license": "MIT",

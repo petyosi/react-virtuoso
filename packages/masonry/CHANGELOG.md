@@ -1,5 +1,12 @@
 # Change Log - @virtuoso.dev/masonry
 
+## 1.4.5
+
+### Patch Changes
+
+- Updated dependencies [[`6cd0182`](https://github.com/petyosi/react-virtuoso/commit/6cd018232edc47bfda3039f455b7a7f2e122a236)]:
+  - @virtuoso.dev/gurx@1.2.4
+
 ## 1.4.4
 
 ### Patch Changes
