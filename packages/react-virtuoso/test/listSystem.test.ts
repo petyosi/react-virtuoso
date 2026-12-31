@@ -1436,6 +1436,192 @@ describe('list engine', () => {
 
       expect(sub).toHaveBeenLastCalledWith(4)
     })
+
+    // https://github.com/petyosi/react-virtuoso/issues/1059
+    describe('when the items do not fill the viewport', () => {
+      beforeEach(() => {
+        vi.useFakeTimers()
+      })
+      afterEach(() => {
+        vi.useRealTimers()
+      })
+
+      const ITEM_SIZE = 50
+      const items = (length: number) => Array.from({ length }, (_, index) => ({ id: index }))
+
+      // the component publishes only the sizes that differ from the known ones, and then reports the measurement
+      function measure(
+        system: ReturnType<typeof setup>['system'],
+        sizeRanges: { endIndex: number; size: number; startIndex: number }[] = []
+      ) {
+        if (sizeRanges.length > 0) {
+          publish(system.sizeRanges, sizeRanges)
+        }
+        publish(system.itemsMeasured, true)
+      }
+
+      function setProps(system: ReturnType<typeof setup>['system'], set: () => void) {
+        publish(system.propsReady, false)
+        set()
+        publish(system.propsReady, true)
+      }
+
+      function setup() {
+        const system = init(listSystem)
+        const calls: number[] = []
+        subscribe(system.endReached, (index) => calls.push(index))
+        publish(system.scrollTop, 0)
+        publish(system.viewportHeight, 400)
+        return { calls, system }
+      }
+
+      function setupWithData() {
+        const result = setup()
+        setProps(result.system, () => {
+          publish(result.system.data, items(3))
+        })
+        measure(result.system, [{ endIndex: 0, size: ITEM_SIZE, startIndex: 0 }])
+        expect(result.calls).toEqual([2])
+        return result
+      }
+
+      it('fires for each page of data until the viewport is full', () => {
+        const { calls, system } = setupWithData()
+        for (const length of [6, 9]) {
+          setProps(system, () => {
+            publish(system.data, items(length))
+          })
+          measure(system)
+        }
+        expect(calls).toEqual([2, 5])
+      })
+
+      it('fires for each page when only totalCount is set', () => {
+        const { calls, system } = setup()
+        setProps(system, () => {
+          publish(system.totalCount, 3)
+        })
+        measure(system, [{ endIndex: 0, size: ITEM_SIZE, startIndex: 0 }])
+        setProps(system, () => {
+          publish(system.totalCount, 6)
+        })
+        measure(system)
+        expect(calls).toEqual([2, 5])
+      })
+
+      it('fires for each page when the items have a fixed size and are not measured', () => {
+        const { calls, system } = setup()
+        for (const length of [3, 6, 9]) {
+          setProps(system, () => {
+            publish(system.fixedItemHeight, ITEM_SIZE)
+            publish(system.data, items(length))
+          })
+          vi.advanceTimersByTime(0)
+        }
+        expect(calls).toEqual([2, 5])
+      })
+
+      it('waits for the measurement, and does not fire when the new items fill the viewport', () => {
+        const { calls, system } = setupWithData()
+        setProps(system, () => {
+          publish(system.data, items(6))
+        })
+        expect(calls).toEqual([2])
+        measure(system, [{ endIndex: 5, size: 300, startIndex: 3 }])
+        expect(calls).toEqual([2])
+      })
+
+      it('fires once per page when the new items have a different size', () => {
+        const { calls, system } = setupWithData()
+        setProps(system, () => {
+          publish(system.data, items(6))
+        })
+        measure(system, [{ endIndex: 5, size: ITEM_SIZE + 10, startIndex: 3 }])
+        measure(system)
+        expect(calls).toEqual([2, 5])
+      })
+
+      it.each([undefined, ITEM_SIZE])(
+        'does not fire at once for a new array of the same length (fixedItemHeight: %s)',
+        (fixedItemHeight) => {
+          const { calls, system } = setup()
+          const setData = () => {
+            setProps(system, () => {
+              publish(system.fixedItemHeight, fixedItemHeight)
+              publish(system.data, items(3))
+            })
+            vi.advanceTimersByTime(0)
+            // the component measures the items after each render
+            measure(system)
+          }
+          setData()
+          measure(system, [{ endIndex: 0, size: ITEM_SIZE, startIndex: 0 }])
+          setData()
+          expect(calls).toEqual([2])
+        }
+      )
+
+      it('fires once when the array is replaced before the new items are measured', () => {
+        const { calls, system } = setupWithData()
+        for (let i = 0; i < 2; i++) {
+          setProps(system, () => {
+            publish(system.data, items(6))
+          })
+        }
+        measure(system)
+        expect(calls).toEqual([2, 5])
+      })
+
+      it('fires for the items that are added while it fires', () => {
+        const { calls, system } = setupWithData()
+        const setData = (length: number) => {
+          setProps(system, () => {
+            publish(system.data, items(length))
+          })
+        }
+        subscribe(system.endReached, (index) => {
+          if (index === 4) {
+            setData(7)
+          }
+        })
+        setData(5)
+        measure(system)
+        measure(system)
+        expect(calls).toEqual([2, 4, 6])
+      })
+
+      it('fires when the new items come with a fixed size', () => {
+        const { calls, system } = setupWithData()
+        setProps(system, () => {
+          publish(system.data, items(6))
+          publish(system.fixedItemHeight, ITEM_SIZE)
+        })
+        vi.advanceTimersByTime(0)
+        expect(calls).toEqual([2, 5])
+      })
+
+      it('fires when the list is emptied and gets the same number of items', () => {
+        const { calls, system } = setupWithData()
+        for (const length of [0, 3]) {
+          setProps(system, () => {
+            publish(system.data, items(length))
+          })
+        }
+        measure(system)
+        expect(calls).toEqual([2, 2])
+      })
+
+      it('fires for the new items when the previous array was replaced', () => {
+        const { calls, system } = setupWithData()
+        for (const length of [3, 6]) {
+          setProps(system, () => {
+            publish(system.data, items(length))
+          })
+          measure(system)
+        }
+        expect(calls.at(-1)).toBe(5)
+      })
+    })
   })
 
   describe('minOverscanItemCount', () => {

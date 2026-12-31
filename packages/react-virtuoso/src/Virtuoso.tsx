@@ -88,6 +88,7 @@ const Items = /*#__PURE__*/ React.memo(function VirtuosoItems({ showTopList = fa
   const itemSize = useEmitterValue('itemSize')
   const log = useEmitterValue('log')
   const listGap = usePublisher('gap')
+  const itemsMeasured = usePublisher('itemsMeasured')
   const horizontalDirection = useEmitterValue('horizontalDirection')
 
   const { callbackRef } = useChangedListContentsSizes(
@@ -99,7 +100,8 @@ const Items = /*#__PURE__*/ React.memo(function VirtuosoItems({ showTopList = fa
     listGap,
     customScrollParent,
     horizontalDirection,
-    useEmitterValue('skipAnimationFrameInResizeObserver')
+    useEmitterValue('skipAnimationFrameInResizeObserver'),
+    showTopList ? u.noop : itemsMeasured
   )
 
   const [deviation, setDeviation] = React.useState(0)
