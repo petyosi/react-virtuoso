@@ -1170,4 +1170,157 @@ describe('nested publication', () => {
     expect(parent.getValue(b$)).toEqual('new')
     expect(child.getValue(childValue$)).toEqual('new')
   })
+
+  describe('of a stream that the outer cycle emitted', () => {
+    const add$ = Stream<number>()
+
+    it('processes each published value once', () => {
+      const total$ = Cell(0)
+      e.changeWith(total$, add$, (total, amount) => total + amount)
+      const engine = new Engine()
+      engine.register(total$)
+      engine.sub(add$, (amount) => {
+        if (amount === 1) {
+          engine.pub(add$, 2)
+        }
+      })
+
+      engine.pub(add$, 1)
+
+      expect(engine.getValue(total$)).toEqual(3)
+    })
+
+    it('processes each value once when the subscriber reads a stream derived from the published one', () => {
+      const total$ = Cell(0)
+      const doubled$ = e.pipe(
+        add$,
+        map((amount) => amount * 2)
+      )
+      e.changeWith(total$, doubled$, (total, amount) => total + amount)
+      const engine = new Engine()
+      engine.register(total$)
+      engine.sub(doubled$, (amount) => {
+        if (amount === 2) {
+          engine.pub(add$, 2)
+        }
+      })
+
+      engine.pub(add$, 1)
+
+      expect(engine.getValue(total$)).toEqual(6)
+    })
+
+    it('refreshes a stream whose command was replaced by a cell value in the same cycle', () => {
+      const cell$ = Cell(0)
+      const merged$ = Stream<number>()
+      const result$ = Cell(0)
+      e.link(add$, merged$)
+      e.link(cell$, merged$)
+      e.link(merged$, result$)
+      const engine = new Engine()
+      engine.register(result$)
+      engine.sub(merged$, (value) => {
+        if (value === 1) {
+          engine.pub(cell$, 2)
+        }
+      })
+
+      engine.pubIn({ [add$]: 10, [cell$]: 1 })
+
+      expect(engine.getValue(cell$)).toEqual(2)
+      expect(engine.getValue(result$)).toEqual(2)
+    })
+
+    it('does not repeat a nested value in an outer emission that came from a cell', () => {
+      const total$ = Cell(0)
+      const offset$ = Cell(0)
+      const input$ = Stream<number>()
+      e.link(offset$, input$)
+      e.link(add$, input$)
+      e.changeWith(total$, input$, (total, amount) => total + amount)
+      const engine = new Engine()
+      engine.register(total$)
+      engine.sub(input$, (amount) => {
+        if (amount === 1) {
+          engine.pub(add$, 10)
+        }
+      })
+
+      engine.pub(offset$, 1)
+
+      expect(engine.getValue(total$)).toEqual(11)
+    })
+
+    it('forwards each value once to child engines', () => {
+      const parent = new Engine()
+      parent.register(add$)
+      parent.sub(add$, (amount) => {
+        if (amount === 1) {
+          parent.pub(add$, 2)
+        }
+      })
+      const total$ = Cell(0)
+      const child = new Engine({}, undefined, parent)
+      child.changeWith(total$, add$, (total, amount) => total + amount)
+
+      parent.pub(add$, 1)
+
+      expect(child.getValue(total$)).toEqual(3)
+    })
+
+    it('does not emit again when the outer cycle computes the value that the nested cycle emitted', () => {
+      const trigger$ = Stream<number>()
+      const command$ = Stream<string>()
+      e.link(
+        e.pipe(
+          trigger$,
+          map(() => 'scroll')
+        ),
+        command$
+      )
+      const engine = new Engine()
+      const spy = vi.fn()
+      engine.sub(command$, spy)
+      engine.sub(trigger$, () => {
+        engine.pub(command$, 'scroll')
+      })
+
+      engine.pub(trigger$, 1)
+
+      expect(spy).toHaveBeenCalledTimes(1)
+    })
+  })
+
+  it('refreshes a parent cell in the running cycle of a child engine', () => {
+    const value$ = Cell('initial')
+    const parent = new Engine()
+    parent.register(value$)
+    const child = new Engine({}, undefined, parent)
+    const length$ = Cell(0)
+    const summary$ = Cell('')
+    child.connect({
+      map: (done) => (value: string) => {
+        done(value.length)
+      },
+      sink: length$,
+      sources: [value$],
+    })
+    child.connect({
+      map: (done) => (length: number, value: string) => {
+        done(`${length}:${value}`)
+      },
+      pulls: [value$],
+      sink: summary$,
+      sources: [length$],
+    })
+    child.sub(length$, (length) => {
+      if (length > 3) {
+        child.pub(value$, 'new')
+      }
+    })
+
+    parent.pub(value$, 'outer')
+
+    expect(child.getValue(summary$)).toEqual('3:new')
+  })
 })
