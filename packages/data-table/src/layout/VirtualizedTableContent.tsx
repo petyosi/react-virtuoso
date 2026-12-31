@@ -205,6 +205,9 @@ export const VirtualizedTableContent: React.FC<ScrollerProps> = ({ style: passed
   const customScrollParent = useCellValue(customScrollParent$)
   const { rows, stickyStartItems, stickyStartTops } = useCellValue(rowsState$)
 
+  // Keep one sibling list so a measured row can become sticky without remounting.
+  const renderedRows = stickyStartItems.length === 0 ? rows : stickyStartItems.concat(rows)
+
   const columnWidthsCssVars = useCellValue(columnWidthsCssVars$)
 
   const deviation = useCellValue(deviation$)
@@ -373,27 +376,12 @@ export const VirtualizedTableContent: React.FC<ScrollerProps> = ({ style: passed
             aria-busy={loadingState.refresh.status === 'loading' || undefined}
             style={tableBodyStyle}
           >
-            {stickyStartItems.map((stickyRow, idx) => {
-              return (
-                <Row
-                  key={`sticky-${stickyRow.index}`}
-                  row={stickyRow}
-                  sticky
-                  stickyTop={stickyStartTops[idx]!}
-                  stickyZIndex={4 + stickyStartItems.length - idx}
-                />
-              )
-            })}
-            {rows.map((row) => {
-              return (
-                <Row
-                  key={computeRowKey({
-                    index: row.index,
-                    data: row.data,
-                    context,
-                  })}
-                  row={row}
-                />
+            {renderedRows.map((row, idx) => {
+              const key = computeRowKey({ index: row.index, data: row.data, context })
+              return idx < stickyStartItems.length ? (
+                <Row key={key} row={row} sticky stickyTop={stickyStartTops[idx]!} stickyZIndex={4 + stickyStartItems.length - idx} />
+              ) : (
+                <Row key={key} row={row} />
               )
             })}
           </div>
