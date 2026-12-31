@@ -136,6 +136,7 @@ const Items = /*#__PURE__*/ React.memo(function VirtuosoItems({ showTopList = fa
         ...(horizontalDirection
           ? {
               display: 'inline-block',
+              flexShrink: 0,
               height: '100%',
               marginInlineStart: deviation === 0 ? (alignToBottom ? 'auto' : 0) : deviation,
               paddingInlineEnd: listState.offsetBottom,
@@ -228,16 +229,21 @@ const horizontalScrollerStyle: React.CSSProperties = {
   position: 'relative',
 }
 
-export const viewportStyle: (alignToBottom: boolean) => React.CSSProperties = (alignToBottom) => ({
+export const viewportStyle = (alignToBottom: boolean, horizontalDirection = false): React.CSSProperties => ({
   height: '100%',
   position: 'absolute',
   top: 0,
   width: '100%',
-  ...(alignToBottom ? { display: 'flex', flexDirection: 'column' } : undefined),
+  ...(horizontalDirection ? { display: 'flex' } : alignToBottom ? { display: 'flex', flexDirection: 'column' } : undefined),
 })
 
-export const windowViewportStyle = (alignToBottom: boolean, useWindowScroll: boolean, topOffset = 0): React.CSSProperties => ({
-  ...viewportStyle(alignToBottom),
+export const windowViewportStyle = (
+  alignToBottom: boolean,
+  useWindowScroll: boolean,
+  topOffset = 0,
+  horizontalDirection = false
+): React.CSSProperties => ({
+  ...viewportStyle(alignToBottom, horizontalDirection),
   position: useWindowScroll ? 'relative' : 'absolute',
   top: useWindowScroll ? -topOffset : 0,
 })
@@ -264,20 +270,21 @@ export function itemPropIfNotDomElement(element: unknown, item: unknown) {
 const Header: React.FC = /*#__PURE__*/ React.memo(function VirtuosoHeader() {
   const Header = useEmitterValue('HeaderComponent')
   const headerHeight = usePublisher('headerHeight')
+  const horizontalDirection = useEmitterValue('horizontalDirection')
   const HeaderFooterTag = useEmitterValue('HeaderFooterTag') as any
   const ref = useSize(
     React.useMemo(
       () => (el) => {
-        headerHeight(correctItemSize(el, 'height'))
+        headerHeight(correctItemSize(el, horizontalDirection ? 'width' : 'height'))
       },
-      [headerHeight]
+      [headerHeight, horizontalDirection]
     ),
     true,
     useEmitterValue('skipAnimationFrameInResizeObserver')
   )
   const context = useEmitterValue('context')
   return Header !== null && Header !== undefined ? (
-    <HeaderFooterTag ref={ref}>
+    <HeaderFooterTag ref={ref} style={horizontalDirection ? { flexShrink: 0 } : undefined}>
       <Header {...contextPropIfNotDomElement(Header, context)} />
     </HeaderFooterTag>
   ) : null
@@ -286,20 +293,21 @@ const Header: React.FC = /*#__PURE__*/ React.memo(function VirtuosoHeader() {
 const Footer: React.FC = /*#__PURE__*/ React.memo(function VirtuosoFooter() {
   const Footer = useEmitterValue('FooterComponent')
   const footerHeight = usePublisher('footerHeight')
+  const horizontalDirection = useEmitterValue('horizontalDirection')
   const HeaderFooterTag = useEmitterValue('HeaderFooterTag') as any
   const ref = useSize(
     React.useMemo(
       () => (el) => {
-        footerHeight(correctItemSize(el, 'height'))
+        footerHeight(correctItemSize(el, horizontalDirection ? 'width' : 'height'))
       },
-      [footerHeight]
+      [footerHeight, horizontalDirection]
     ),
     true,
     useEmitterValue('skipAnimationFrameInResizeObserver')
   )
   const context = useEmitterValue('context')
   return Footer !== null && Footer !== undefined ? (
-    <HeaderFooterTag ref={ref}>
+    <HeaderFooterTag ref={ref} style={horizontalDirection ? { flexShrink: 0 } : undefined}>
       <Footer {...contextPropIfNotDomElement(Footer, context)} />
     </HeaderFooterTag>
   ) : null
@@ -393,6 +401,7 @@ export function buildWindowScroller({ useEmitter, useEmitterValue, usePublisher 
     const totalListHeight = useEmitterValue('totalListHeight')
     const deviation = useEmitterValue('deviation')
     const customScrollParent = useEmitterValue('customScrollParent')
+    const horizontalDirection = useEmitterValue('horizontalDirection') || false
     const scrollerElRef = React.useRef<HTMLDivElement | null>(null)
     const scrollerRefCallback = useEmitterValue('scrollerRef')
     const resolveScrollTarget = React.useCallback(
@@ -405,7 +414,7 @@ export function buildWindowScroller({ useEmitter, useEmitterValue, usePublisher 
       ScrollerComponent,
       scrollerRefCallback,
       customScrollParent,
-      undefined,
+      horizontalDirection,
       resolveScrollTarget
     )
 
@@ -431,7 +440,11 @@ export function buildWindowScroller({ useEmitter, useEmitterValue, usePublisher 
       <ScrollerComponent
         ref={scrollerElRef}
         data-virtuoso-scroller={true}
-        style={{ position: 'relative', ...style, ...(totalListHeight === 0 ? undefined : { height: totalListHeight + deviation }) }}
+        style={{
+          position: 'relative',
+          ...style,
+          ...(totalListHeight === 0 ? undefined : { [horizontalDirection ? 'width' : 'height']: totalListHeight + deviation }),
+        }}
         {...props}
         {...contextPropIfNotDomElement(ScrollerComponent, context)}
       >
@@ -463,7 +476,7 @@ const Viewport: React.FC<React.PropsWithChildren> = ({ children }) => {
   }, [ctx, viewportHeight, fixedItemHeight])
 
   return (
-    <div data-viewport-type="element" ref={viewportRef} style={viewportStyle(alignToBottom)}>
+    <div data-viewport-type="element" ref={viewportRef} style={viewportStyle(alignToBottom, horizontalDirection)}>
       {children}
     </div>
   )
@@ -476,10 +489,12 @@ const WindowViewport: React.FC<React.PropsWithChildren> = ({ children }) => {
   const customScrollParent = useEmitterValue('customScrollParent')
   const useWindowScroll = useEmitterValue('useWindowScroll')
   const topListHeight = useEmitterValue('topListHeight')
+  const horizontalDirection = useEmitterValue('horizontalDirection')
   const viewportRef = useWindowViewportRectRef(
     windowViewportRect,
     customScrollParent,
-    useEmitterValue('skipAnimationFrameInResizeObserver')
+    useEmitterValue('skipAnimationFrameInResizeObserver'),
+    horizontalDirection
   )
   const alignToBottom = useEmitterValue('alignToBottom')
 
@@ -491,7 +506,11 @@ const WindowViewport: React.FC<React.PropsWithChildren> = ({ children }) => {
   }, [ctx, windowViewportRect, fixedItemHeight])
 
   return (
-    <div data-viewport-type="window" ref={viewportRef} style={windowViewportStyle(alignToBottom, useWindowScroll, topListHeight)}>
+    <div
+      data-viewport-type="window"
+      ref={viewportRef}
+      style={windowViewportStyle(alignToBottom, useWindowScroll, topListHeight, horizontalDirection)}
+    >
       {children}
     </div>
   )

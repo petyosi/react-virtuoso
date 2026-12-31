@@ -38,12 +38,12 @@ function setup(ownerDocument = document) {
   const b = document.createElement('div')
   const list = ownerDocument.createElement('div')
   Object.defineProperty(list, 'offsetParent', { configurable: true, value: document.body })
-  list.getBoundingClientRect = () => ({ top: 100, height: 1000, width: 200 }) as DOMRect
-  a.getBoundingClientRect = () => ({ top: 20, height: 500 }) as DOMRect
+  list.getBoundingClientRect = () => ({ top: 100, left: 70, height: 1000, width: 200 }) as DOMRect
+  a.getBoundingClientRect = () => ({ top: 20, left: 30, height: 500, width: 180 }) as DOMRect
   b.getBoundingClientRect = () => ({ top: 50, height: 300 }) as DOMRect
   const callback = vi.fn()
-  const hook = renderHook(({ parent }: { parent: HTMLElement | undefined }) => useWindowViewportRectRef(callback, parent, false), {
-    initialProps: { parent: a as HTMLElement | undefined },
+  const hook = renderHook(({ parent, horizontal }) => useWindowViewportRectRef(callback, parent, false, horizontal), {
+    initialProps: { parent: a as HTMLElement | undefined, horizontal: false },
   })
   act(() => hook.result.current(list))
   const observing = (element: HTMLElement) =>
@@ -59,9 +59,9 @@ function setup(ownerDocument = document) {
       pending.forEach((frame) => frame(16))
     })
   // React detaches the old callback ref and attaches the new one when the ref function changes, and detaches it on unmount.
-  const switchTo = (parent: HTMLElement | undefined) => {
+  const switchTo = (parent: HTMLElement | undefined, horizontal = false) => {
     const previousRef = hook.result.current
-    hook.rerender({ parent })
+    hook.rerender({ parent, horizontal })
     act(() => {
       previousRef(null)
       hook.result.current(list)
@@ -72,7 +72,7 @@ function setup(ownerDocument = document) {
     hook.unmount()
     Object.defineProperty(list, 'offsetParent', { value: null })
   }
-  return { b, callback, flush, notifyList, notifyParent, switchTo, unmount }
+  return { a, b, callback, flush, notifyList, notifyParent, switchTo, unmount }
 }
 
 const reportedOffsets = (callback: ReturnType<typeof vi.fn>) =>
@@ -134,6 +134,15 @@ describe('viewport measurements queued before a scroll parent change', () => {
       zoomRatio: 1,
     })
   })
+})
+
+it('uses the current axis for a queued resize in a detached document', () => {
+  const hook = setup(document.implementation.createHTMLDocument())
+  hook.a.scrollLeft = 10
+  hook.notifyList()
+  hook.switchTo(hook.a, true)
+  hook.flush()
+  expect(hook.callback).toHaveBeenCalledWith(expect.objectContaining({ listHeight: 200, offsetTop: 50, visibleHeight: 140 }))
 })
 
 it('keeps observing a list and scroll parent created in a document without a window', () => {
