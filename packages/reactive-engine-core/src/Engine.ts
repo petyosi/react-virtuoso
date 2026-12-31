@@ -91,6 +91,13 @@ type MutablePropagationCycle = Omit<Mutable<PropagationCycle>, 'events' | 'roots
   roots: MutableDiagnosticRootPublication[]
 }
 
+interface ActiveCycle {
+  /** The values that the cycle emitted so far. Child engines receive them when the cycle ends. */
+  childChangePayload: Record<symbol, unknown>
+  commands: Set<symbol>
+  transientState: Map<symbol, unknown>
+}
+
 const emptyDiagnosticAttempts: DiagnosticAttemptCapture[] = []
 const emptyDiagnosticCaptures: DiagnosticCycleCapture[] = []
 const emptyDiagnosticEvents: DiagnosticEventCapture[] = []
@@ -120,7 +127,9 @@ export class Engine {
   private readonly executionMaps = new Map<symbol | symbol[], ExecutionMap>()
   // A subscriber can publish while a cycle runs. The nested cycle writes its accepted values into every
   // running cycle on this engine, so an outer cycle does not compute or forward a value older than the engine state.
-  private readonly activeCycles: { childChangePayload: Record<symbol, unknown>; transientState: Map<symbol, unknown> }[] = []
+  // `commands` are the streams that a cycle emitted from a published stream instead of from state. Each cycle has
+  // its own command to process, so those values do not replace a value that another cycle emitted.
+  private readonly activeCycles: ActiveCycle[] = []
   private readonly graph = new SetMap<NodeProjection>()
   private parentEngine: Engine | undefined = undefined
   private readonly parentEngineSingletonSubscriptions = new Map<symbol, UnsubscribeHandle>()
@@ -527,7 +536,9 @@ export class Engine {
     transaction: DiagnosticTransaction | undefined,
     origin: PropagationCycle['origin'],
     applicationParentCycle: DiagnosticCycleRef | undefined,
-    applicationBoundary: boolean
+    applicationBoundary: boolean,
+    // A child engine holds no state for the parent's cells, so it cannot tell them from the parent's commands.
+    parentCommands?: ReadonlySet<symbol>
   ) {
     const previousTransactionFailure = transaction?.failure
     const parentValues: Record<symbol, unknown> = {}
@@ -600,7 +611,9 @@ export class Engine {
       })
     }
 
-    this.activeCycles.push({ childChangePayload, transientState })
+    const commands = new Set<symbol>()
+    const cycle: ActiveCycle = { childChangePayload, commands, transientState }
+    this.activeCycles.push(cycle)
     try {
       for (;;) {
         const nextId = participatingNodeKeys.shift()
@@ -611,6 +624,7 @@ export class Engine {
         const nodePrevious = transientState.get(id)
         const nodeHadPrevious = transientState.has(id) && nodePrevious !== emptyStreamValue
         let resolved = false
+        let isCommand = false
         currentEvents =
           captures.length === 0
             ? emptyDiagnosticEvents
@@ -693,9 +707,19 @@ export class Engine {
           for (const { attempt, capture, event } of currentAttempts) {
             attempt.candidates.push(this.diagnosticCandidate(capture, id, event.node, 'accepted', hadPrevious, previous, value))
           }
+          if (isCommand) {
+            commands.add(id)
+          } else {
+            // A cell can replace the command that another source gave to this stream in the same cycle.
+            commands.delete(id)
+          }
           for (const activeCycle of this.activeCycles) {
+            const emitted = Object.hasOwn(activeCycle.childChangePayload, id)
+            if (activeCycle !== cycle && emitted && (isCommand || activeCycle.commands.has(id))) {
+              continue
+            }
             activeCycle.transientState.set(id, value)
-            if (Object.hasOwn(activeCycle.childChangePayload, id)) {
+            if (emitted) {
               activeCycle.childChangePayload[id] = value
             }
           }
@@ -709,6 +733,7 @@ export class Engine {
         }
 
         if (Object.hasOwn(ownValues, id)) {
+          isCommand = parentCommands === undefined ? !this.state.has(id) : parentCommands.has(id)
           startAttempt('root', [], [])
           done(ownValues[id])
           finishAttempt()
@@ -719,6 +744,7 @@ export class Engine {
                 const sources = Array.from(projection.sources)
                 const pulls = Array.from(projection.pulls)
                 const args = [...sources, ...pulls].map((nodeId) => transientState.get(nodeId))
+                isCommand = !this.state.has(id) && sources.some((source) => commands.has(source))
                 startAttempt('projection', sources, pulls)
                 try {
                   projection.map(done)(...args)
@@ -797,7 +823,15 @@ export class Engine {
 
       for (const childEngine of this.childEngines) {
         // the pubIn will clone the passed payload, so the engines won't overlap with each other
-        childEngine.pubInTransaction(childChangePayload, true, transaction, 'forwarded-from-parent', applicationParentCycle, false)
+        childEngine.pubInTransaction(
+          childChangePayload,
+          true,
+          transaction,
+          'forwarded-from-parent',
+          applicationParentCycle,
+          false,
+          commands
+        )
       }
     } catch (error) {
       if (transaction !== undefined) {

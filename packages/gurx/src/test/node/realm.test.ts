@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, expectTypeOf, it, vi } from 'vitest'
 
 import { Action, Cell, DerivedCell, pipe, Realm, Signal } from '../..'
-import { filter, handlePromise, map } from '../../operators'
+import { filter, handlePromise, map, withLatestFrom } from '../../operators'
 
 describe('gurx cells/signals', () => {
   let r: Realm
@@ -600,5 +600,174 @@ describe('Derived cell', () => {
     r.register(bar$)
     r.pub(foo$, 'baz')
     expect(r.getValue(bar$)).toEqual('baz-bar')
+  })
+})
+
+describe('nested publication', () => {
+  let r: Realm
+  beforeEach(() => {
+    r = new Realm()
+  })
+
+  it('recomputes outer-cycle nodes from the value a nested cycle published', () => {
+    const count$ = Cell(0)
+    const result$ = Cell<[boolean, number]>([false, 0])
+    const overLimit$ = r.pipe(
+      count$,
+      map((count) => count > 10)
+    )
+    r.link(r.pipe(overLimit$, withLatestFrom(count$)), result$)
+    r.sub(overLimit$, (overLimit) => {
+      if (overLimit) {
+        r.pub(count$, 10)
+      }
+    })
+
+    r.pub(count$, 20)
+
+    expect(r.getValue(count$)).toEqual(10)
+    expect(r.getValue(result$)).toEqual([false, 10])
+  })
+
+  it('recomputes from the nested value when the cell is a root of the outer publication', () => {
+    const value$ = Cell('initial')
+    const trigger$ = Signal<number>()
+    const combined$ = r.combineCells(value$, trigger$)
+    r.sub(trigger$, () => {
+      r.pub(value$, 'nested')
+    })
+
+    r.pubIn({ [value$]: 'outer', [trigger$]: 1 })
+
+    expect(r.getValue(value$)).toEqual('nested')
+    expect(r.getValue(combined$)).toEqual(['nested', 1])
+  })
+
+  it('updates every outer cycle when publications nest more than one level', () => {
+    const value$ = Cell('initial')
+    const first$ = Signal<number>()
+    const second$ = Signal<number>()
+    const combined$ = r.combineCells(value$, first$)
+    r.sub(first$, () => {
+      r.pub(second$, 1)
+    })
+    r.sub(second$, () => {
+      r.pub(value$, 'nested')
+    })
+
+    r.pubIn({ [value$]: 'outer', [first$]: 1 })
+
+    expect(r.getValue(combined$)).toEqual(['nested', 1])
+  })
+
+  it('keeps the outer-cycle value when the outer cycle writes the cell after the nested cycle', () => {
+    const value$ = Cell('initial')
+    const trigger$ = Signal<number>()
+    r.sub(trigger$, () => {
+      r.pub(value$, 'nested')
+    })
+    r.link(
+      r.pipe(
+        trigger$,
+        map(() => 'outer')
+      ),
+      value$
+    )
+
+    r.pub(trigger$, 1)
+
+    expect(r.getValue(value$)).toEqual('outer')
+  })
+
+  it('emits a signal from the outer cycle after a nested cycle emitted the same value', () => {
+    const command$ = Signal<string>()
+    const trigger$ = Signal<number>()
+    const spy = vi.fn()
+    r.sub(command$, spy)
+    r.sub(trigger$, () => {
+      r.pub(command$, 'scroll')
+    })
+    r.link(
+      r.pipe(
+        trigger$,
+        map(() => 'scroll')
+      ),
+      command$
+    )
+
+    r.pub(trigger$, 1)
+
+    expect(spy).toHaveBeenCalledTimes(2)
+  })
+
+  describe('of a signal that the outer cycle emitted', () => {
+    const add$ = Signal<number>()
+    const total$ = Cell(0)
+
+    it('processes each published value once', () => {
+      r.changeWith(total$, add$, (total, amount) => total + amount)
+      r.sub(add$, (amount) => {
+        if (amount === 1) {
+          r.pub(add$, 2)
+        }
+      })
+
+      r.pub(add$, 1)
+
+      expect(r.getValue(total$)).toEqual(3)
+    })
+
+    it('processes each value once when the subscriber reads a signal derived from the published one', () => {
+      const doubled$ = r.pipe(
+        add$,
+        map((amount) => amount * 2)
+      )
+      r.changeWith(total$, doubled$, (total, amount) => total + amount)
+      r.sub(doubled$, (amount) => {
+        if (amount === 2) {
+          r.pub(add$, 2)
+        }
+      })
+
+      r.pub(add$, 1)
+
+      expect(r.getValue(total$)).toEqual(6)
+    })
+
+    it('refreshes a signal whose command was replaced by a cell value in the same cycle', () => {
+      const cell$ = Cell(0)
+      const merged$ = Signal<number>()
+      const result$ = Cell(0)
+      r.link(add$, merged$)
+      r.link(cell$, merged$)
+      r.link(merged$, result$)
+      r.sub(merged$, (value) => {
+        if (value === 1) {
+          r.pub(cell$, 2)
+        }
+      })
+
+      r.pubIn({ [add$]: 10, [cell$]: 1 })
+
+      expect(r.getValue(cell$)).toEqual(2)
+      expect(r.getValue(result$)).toEqual(2)
+    })
+
+    it('does not repeat a nested value in an outer emission that came from a cell', () => {
+      const offset$ = Cell(0)
+      const input$ = Signal<number>()
+      r.link(offset$, input$)
+      r.link(add$, input$)
+      r.changeWith(total$, input$, (total, amount) => total + amount)
+      r.sub(input$, (amount) => {
+        if (amount === 1) {
+          r.pub(add$, 10)
+        }
+      })
+
+      r.pub(offset$, 1)
+
+      expect(r.getValue(total$)).toEqual(11)
+    })
   })
 })
