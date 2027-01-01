@@ -395,6 +395,71 @@ describe('realm features', () => {
     expect(spy).toHaveBeenCalledTimes(1)
   })
 
+  it('notifies a distinct cell and its dependents once when two sources emit the same new value', () => {
+    const a = Signal<number>()
+    const b = Signal<number>()
+    const cell = Cell(0)
+    const derived = Cell(0)
+    r.link(a, cell)
+    r.link(b, cell)
+    r.connect({
+      map: (done) => (value: number) => {
+        done(value * 2)
+      },
+      sink: derived,
+      sources: [cell],
+    })
+    const spy = vi.fn()
+    const derivedSpy = vi.fn()
+    r.sub(cell, spy)
+    r.sub(derived, derivedSpy)
+
+    r.pubIn({ [a]: 0, [b]: 0 })
+    expect(spy).not.toHaveBeenCalled()
+    expect(derivedSpy).not.toHaveBeenCalled()
+
+    r.pubIn({ [a]: 1, [b]: 1 })
+    expect(r.getValue(cell)).toEqual(1)
+    expect(r.getValue(derived)).toEqual(2)
+    expect(spy).toHaveBeenCalledExactlyOnceWith(1)
+    expect(derivedSpy).toHaveBeenCalledExactlyOnceWith(2)
+
+    r.pubIn({ [b]: 1, [a]: 1 })
+    expect(spy).toHaveBeenCalledTimes(1)
+    expect(derivedSpy).toHaveBeenCalledTimes(1)
+  })
+
+  it('notifies a cell when a later candidate is equal according to its custom comparator', () => {
+    const a = Signal<{ id: number; label: string }>()
+    const b = Signal<{ id: number; label: string }>()
+    const cell = Cell({ id: 0, label: 'initial' }, undefined, (previous, next) => previous?.id === next.id)
+    const spy = vi.fn()
+    r.link(a, cell)
+    r.link(b, cell)
+    r.sub(cell, spy)
+
+    const first = { id: 1, label: 'first' }
+    const second = { id: 1, label: 'second' }
+    r.pubIn({ [a]: first, [b]: second })
+
+    expect(r.getValue(cell)).toBe(first)
+    expect(spy).toHaveBeenCalledExactlyOnceWith(first)
+  })
+
+  it('emits a distinct signal once when two sources publish the same value in a single cycle', () => {
+    const a = Signal<number>()
+    const b = Signal<number>()
+    const signal = Signal<number>(undefined, true)
+    const spy = vi.fn()
+    r.link(a, signal)
+    r.link(b, signal)
+    r.sub(signal, spy)
+
+    r.pubIn({ [a]: 1, [b]: 1 })
+
+    expect(spy).toHaveBeenCalledExactlyOnceWith(1)
+  })
+
   it('pulls from stateful nodes', () => {
     const a = Cell('foo')
     const b = Signal()

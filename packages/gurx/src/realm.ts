@@ -854,7 +854,6 @@ export class Realm {
           const done = (value: unknown) => {
             const dnRef = this.distinctNodes.get(nextId)
             if (dnRef?.(readState(nextId), value) === true) {
-              resolved = false
               return
             }
             resolved = true
