@@ -145,10 +145,11 @@ export function once<I>(): Operator<I, I> {
 export function scan<I, R>(accumulator: (current: R, value: I) => R, seed: R): Operator<I, R> {
   return (source, r) => {
     const sink = r.signalInstance<R>()
+    let current = seed
     r.connect({
       map: (done) => (value) => {
         // oxlint-disable-next-line typescript-eslint(no-unsafe-type-assertion)
-        done((seed = accumulator(seed, value as I)))
+        done((current = accumulator(current, value as I)))
       },
       sink,
       sources: [source],

@@ -206,6 +206,93 @@ describe('pipe', () => {
     expect(spy).toHaveBeenCalledWith(6)
   })
 
+  it('keeps scan state local to each pipeline when reusing an operator', () => {
+    const r = new Realm()
+    const a = Signal<number>()
+    const b = Signal<number>()
+    const accumulate = scan((sum, value: number) => sum + value, 0)
+    const spyA = vi.fn()
+    const spyB = vi.fn()
+    r.sub(r.pipe(a, accumulate), spyA)
+    r.sub(r.pipe(b, accumulate), spyB)
+
+    r.pub(a, 1)
+    r.pub(b, 10)
+    r.pub(a, 2)
+    r.pub(b, 20)
+
+    expect(spyA.mock.calls).toEqual([[1], [3]])
+    expect(spyB.mock.calls).toEqual([[10], [30]])
+  })
+
+  it('keeps scan state local to each realm when reusing an operator', () => {
+    const r1 = new Realm()
+    const r2 = new Realm()
+    const a = Signal<number>()
+    const accumulate = scan((sum, value: number) => sum + value, 5)
+    const spy1 = vi.fn()
+    const spy2 = vi.fn()
+    r1.sub(r1.pipe(a, accumulate), spy1)
+    r2.sub(r2.pipe(a, accumulate), spy2)
+
+    r1.pub(a, 1)
+    r2.pub(a, 10)
+    r1.pub(a, 2)
+    r2.pub(a, 20)
+
+    expect(spy1.mock.calls).toEqual([[6], [8]])
+    expect(spy2.mock.calls).toEqual([[15], [35]])
+  })
+
+  it('starts a new application of scan from its original seed', () => {
+    const r = new Realm()
+    const a = Signal<number>()
+    const b = Signal<number>()
+    const accumulate = scan((sum, value: number) => sum + value, 2)
+    const spyA = vi.fn()
+    const spyB = vi.fn()
+    r.sub(r.pipe(a, accumulate), spyA)
+
+    r.pub(a, 3)
+    r.sub(r.pipe(b, accumulate), spyB)
+    r.pub(b, 10)
+    r.pub(a, 2)
+
+    expect(spyA.mock.calls).toEqual([[5], [7]])
+    expect(spyB.mock.calls).toEqual([[12]])
+  })
+
+  it('keeps scan state local to each stage of the same pipeline', () => {
+    const r = new Realm()
+    const a = Signal<number>()
+    const accumulate = scan((sum, value: number) => sum + value, 0)
+    const spy = vi.fn()
+    r.sub(r.pipe(a, accumulate, accumulate), spy)
+
+    r.pub(a, 1)
+    r.pub(a, 2)
+
+    expect(spy.mock.calls).toEqual([[1], [4]])
+  })
+
+  it('keeps independently accumulated array values separate', () => {
+    const r = new Realm()
+    const a = Signal<string>()
+    const b = Signal<string>()
+    const accumulate = scan((values: string[], value: string) => [...values, value], [])
+    const spyA = vi.fn()
+    const spyB = vi.fn()
+    r.sub(r.pipe(a, accumulate), spyA)
+    r.sub(r.pipe(b, accumulate), spyB)
+
+    r.pub(a, 'a')
+    r.pub(b, 'b')
+    r.pub(a, 'c')
+
+    expect(spyA.mock.calls).toEqual([[['a']], [['a', 'c']]])
+    expect(spyB.mock.calls).toEqual([[['b']]])
+  })
+
   it('onNext publishes only once, when the trigger signal emits', () => {
     const r = new Realm()
     const a = Signal<number>()
