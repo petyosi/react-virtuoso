@@ -42,7 +42,11 @@ export const upwardScrollFixSystem = u.system(
             if (prevTotalCount === totalCount) {
               if (prevItems.length > 0 && items.length > 0) {
                 const atStart = items[0]!.originalIndex === 0 && prevItems[0]!.originalIndex === 0
-                if (!atStart) {
+                if (prevItems[0]!.size === 0) {
+                  // A nested list can mount while the window scrolls up. Its first measurement
+                  // establishes the baseline, so neither its height nor its scroll jump is a resize.
+                  consumedJump = resizeJump
+                } else if (!atStart) {
                   newDev = totalHeight - prevTotalHeight
                   if (newDev !== 0 && resizeJump !== consumedJump) {
                     // A browser clamp belongs to the first matching size change, even if they cancel out.
