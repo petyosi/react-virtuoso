@@ -1,5 +1,5 @@
 import { act, renderHook } from '@testing-library/react'
-import { Cell } from '@virtuoso.dev/reactive-engine-core'
+import { Cell, Engine } from '@virtuoso.dev/reactive-engine-core'
 import { EngineProvider, useCellValue, usePublisher } from '@virtuoso.dev/reactive-engine-react'
 import { beforeEach, describe, expect, it } from 'vitest'
 
@@ -333,6 +333,22 @@ describe('Storage Linked Cells', () => {
       })
 
       expect(document.cookie).toContain('pref="updated"')
+    })
+
+    it('restores a value that contains a semicolon', async () => {
+      const search$ = Cell('')
+      linkCellToStorage(search$, { key: 'search', storageType: 'cookie' })
+
+      const first = new Engine()
+      first.pub(search$, 'red; blue')
+      await new Promise((resolve) => {
+        setTimeout(resolve, 10)
+      })
+      first.dispose()
+
+      const second = new Engine()
+      expect(second.getValue(search$)).toBe('red; blue')
+      second.dispose()
     })
 
     it('applies cookie options', async () => {

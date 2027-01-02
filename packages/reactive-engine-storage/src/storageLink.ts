@@ -1,6 +1,8 @@
 import { addNodeInit } from '@virtuoso.dev/reactive-engine-core'
 import invariant from 'tiny-invariant'
 
+import { decodeCookieValue, encodeCookieValue } from './cookieValue'
+
 import type { Engine, NodeInit, NodeRef, StateRef } from '@virtuoso.dev/reactive-engine-core'
 
 export type StoredValue<T> = { present: false } | { present: true; value: T }
@@ -529,14 +531,14 @@ function readCookie(key: string): null | string {
   for (const cookie of cookies) {
     const [cookieKey, ...valueParts] = cookie.split('=')
     if (cookieKey === key) {
-      return valueParts.join('=')
+      return decodeCookieValue(valueParts.join('='))
     }
   }
   return null
 }
 
 function writeCookie<T>(key: string, value: string, options: StorageLinkOptions<T>): void {
-  let cookieString = `${key}=${value}`
+  let cookieString = `${key}=${encodeCookieValue(value)}`
 
   if (options.storageType === 'cookie' && options.cookieOptions) {
     const { domain, expires, path, sameSite, secure } = options.cookieOptions

@@ -1,3 +1,5 @@
+import { decodeCookieValue, encodeCookieValue } from './cookieValue'
+
 import type { CookieOptions, StorageAdapter, StoredValue } from './storageLink'
 
 type Listener<T> = (value: StoredValue<T>) => void
@@ -121,7 +123,7 @@ function readCookieValue(key: string): StoredValue<string> {
   for (const cookie of document.cookie.split('; ')) {
     const [cookieKey, ...valueParts] = cookie.split('=')
     if (cookieKey === key) {
-      return { present: true, value: valueParts.join('=') }
+      return { present: true, value: decodeCookieValue(valueParts.join('=')) }
     }
   }
   return { present: false }
@@ -199,7 +201,7 @@ export function createCookieStorageAdapter(options: CookieOptions = {}): Storage
     },
     write(key, value) {
       if (typeof document !== 'undefined') {
-        document.cookie = `${key}=${value}${cookieSuffix(options)}`
+        document.cookie = `${key}=${encodeCookieValue(value)}${cookieSuffix(options)}`
       }
       notify(listeners, key, { present: true, value })
     },
